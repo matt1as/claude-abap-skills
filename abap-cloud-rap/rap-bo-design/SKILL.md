@@ -19,7 +19,7 @@ The "hand-crafted skeleton" path is a **fallback** for cases the generators do n
 | Step | Primary | Fallback |
 |---|---|---|
 | Generate a full RAP stack in one call | `abap-adt` `abap_generators-*` | none — no other server has the generators |
-| Create individual objects, activate, transports | `abap-adt` `abap_creation-*`, `abap_activate_objects`, `abap_transport-*` | `arc-1` write path when write scope is enabled (`SAPManage action="create_package"` for the package; syntax-check each artifact with `SAPDiagnose action="syntax"` before writing) |
+| Create individual objects, activate, transports | `abap-adt` `abap_creation-*`, `abap_activate_objects`, `abap_transport-*` | `arc-1` `SAPWrite` + `SAPActivate` when write scope is enabled (`SAPManage action="create_package"` for the package; syntax-check each artifact with `SAPDiagnose action="syntax"` before writing) |
 | Confirm the target package exists / inspect it | `arc-1` `SAPRead type=DEVC` | proceed and let creation fail loudly |
 | **Read back the generated source for the post-generation review** | `arc-1` `SAPRead` (`type=DDLS` / `BDEF` / `SRVD` / `CLAS`) | inspect the generation response only, and mark every review row *not verified* |
 | Verify the generated stack activates cleanly | `abap-adt` `abap_activate_objects` result | `arc-1` `SAPDiagnose action="syntax"` |
@@ -101,7 +101,7 @@ Only when no generator fits. Emit:
 - BDEF — `managed implementation in class zbp_<root> unique; strict ( 2 ); with draft;` if drafts
 - Behavior pool class — one per entity, `FINAL`, `PRIVATE`-constructor, local handler classes for validations / determinations / actions
 
-Each is then created via `mcp__abap-adt__abap_creation-create_object` after `abap_creation-run_validation`. If the official server is unavailable and the `arc-1` write path is enabled, write them there instead — but syntax-check every artifact with `SAPDiagnose action="syntax"` first (`arc-1` has no pre-write validation of its own), and after activating, confirm `SAPRead type=INACTIVE_OBJECTS` is clear. A hand-crafted stack left half-activated is worse than no stack.
+Each is then created via `mcp__abap-adt__abap_creation-create_object` after `abap_creation-run_validation`. If the official server is unavailable and `arc-1` `SAPWrite` is enabled, write them there instead — but syntax-check every artifact with `SAPDiagnose action="syntax"` first (`arc-1` has no pre-write validation of its own), and after activating, confirm `SAPRead type=INACTIVE_OBJECTS` is clear. A hand-crafted stack left half-activated is worse than no stack.
 
 ## Post-generation review
 

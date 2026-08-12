@@ -324,8 +324,36 @@ from each tool's `action` enum.** A read-only instance looks like this:
 | `SAPTransport` | `list`, `get`, `check`, `history`, `layers`, `targets` | `create`, `release`, `delete`, `reassign`, `remove_object`, `release_recursive` |
 | `SAPGit` | `list_repos`, `whoami`, `config`, `branches`, `history`, `objects`, `check`, `external_info` | `clone`, `pull`, `commit`, `push`, `stage`, `switch_branch`, `create_branch`, `unlink` |
 
+With write scope on, two further tools appear that are absent entirely in
+read-only mode: **`SAPWrite`** (create/update object source) and
+**`SAPActivate`**. `SAPQuery` appears when `SAP_ALLOW_DATA_PREVIEW` /
+`SAP_ALLOW_FREE_SQL` are set.
+
 If you enabled writes but still see the read-only enums, the flags did not reach
 the running server process — restart it and reconnect the MCP, then re-check.
+The most common cause is setting the flag in one registration while a *different*
+one is live: ARC-1 can be registered both as a Claude Code plugin (which has its
+own `sap_allow_writes` toggle in `userConfig`) and by hand via `claude mcp add`.
+Those are separate server entries with separate env; the flag has to be on the
+one that is actually running.
+
+### `SAP_ALLOW_WRITES` alone is not enough
+
+Writes are also constrained by **`SAP_ALLOWED_PACKAGES`, which defaults to
+`$TMP`** and is enforced fail-closed on every mutation — including activation —
+against the object's *real* package. Enabling writes without widening this
+produces refusals on any object in a normal `Z*` / `Y*` package, which reads like
+a broken connection but is the allowlist doing its job.
+
+Set it to cover the packages you actually develop in, e.g.:
+
+```bash
+--env 'SAP_ALLOWED_PACKAGES=$TMP,Y*,Z*'
+```
+
+Quote the value — an unquoted `$TMP` is expanded by your shell before ARC-1 ever
+sees it. `SAP_ALLOW_TRANSPORT_WRITES` and `SAP_ALLOW_GIT_WRITES` each *also*
+require `SAP_ALLOW_WRITES`.
 
 ### If you write through ARC-1
 

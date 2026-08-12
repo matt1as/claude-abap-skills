@@ -182,7 +182,7 @@ So the skills do not pick a server; they pick a server **per capability**:
 | Run ABAP Unit                           | `abap-adt` `abap_run_unit_tests`                            | `arc-1` `SAPDiagnose action="unittest"` |
 | Syntax-check existing / draft source    | `arc-1` `SAPDiagnose action="syntax"`                       | activate and read the error           |
 | Generate a full RAP stack                | `abap-adt` `abap_generators-*`                              | none — only SAP ships the generators  |
-| Create objects, write source, activate  | `abap-adt` (`abap_creation-*`, `abap_activate_objects`)     | ARC-1 write path, when write scope is on |
+| Create objects, write source, activate  | `abap-adt` (`abap_creation-*`, `abap_activate_objects`)     | `arc-1` `SAPWrite` + `SAPActivate`, when write scope is on |
 | Transports                              | `abap-adt` `abap_transport-*`                               | `arc-1` `SAPTransport`                |
 | API release contract (C0–C4)            | read `arc-1` `SAPRead type=API_STATE` / set `SAPManage action="set_api_state"` | ADT |
 

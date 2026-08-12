@@ -17,7 +17,7 @@ Two MCP servers may be connected at the same time, and the split between them is
 
 **Selection rule: for each capability, call the primary tool. Fall back only when the primary is absent from the session or returns a hard error** (tool not found, "user was logged off", unauthorized). Say which server produced a result when it matters.
 
-**Detecting whether `arc-1` writes are enabled.** The gating is visible in the tool schema: when write scope is off, the mutating actions are **absent from the tool's `action` enum** (a read-only `SAPManage` has no `create_package`; a read-only `SAPTransport` has no `create`). Check the enum you actually have before promising a write-back, and never call an action that is not in it.
+**Detecting whether `arc-1` writes are enabled.** The gating is visible in the tool schema: when write scope is off, `SAPWrite` and `SAPActivate` are **not exposed at all**, and mutating actions are absent from the remaining tools' `action` enums (a read-only `SAPManage` has no `create_package`). Check what you actually have before promising a write-back. Note also that `SAP_ALLOWED_PACKAGES` (default `$TMP`) can refuse a write even when writes are enabled — that is a configuration limit to report, not something to retry around.
 
 | Capability | Primary | Fallback |
 |---|---|---|
@@ -27,7 +27,7 @@ Two MCP servers may be connected at the same time, and the split between them is
 | Run ATC | `abap-adt` `abap_atc_run` + `abap_atc_get_result` | `arc-1` `SAPDiagnose action="atc"` |
 | Run ABAP Unit (regression proof after refactor) | `abap-adt` `abap_run_unit_tests` | `arc-1` `SAPDiagnose action="unittest"` |
 | Syntax-check refactored source before write-back | `arc-1` `SAPDiagnose action="syntax"` (pass `source` for a dry run) | write, then activate and read the error |
-| Write source back / activate | `abap-adt` (`abap_creation-*`, `abap_activate_objects`) | `arc-1` write path when write scope is enabled — syntax-check with `SAPDiagnose action="syntax"` first, read back after; otherwise hand the diff to the user to paste in ADT |
+| Write source back / activate | `abap-adt` (`abap_creation-*`, `abap_activate_objects`) | `arc-1` `SAPWrite` + `SAPActivate` when write scope is enabled — syntax-check with `SAPDiagnose action="syntax"` first, read back after; otherwise hand the diff to the user to paste in ADT |
 | Local lint / pretty-print | `arc-1` `SAPLint` | none |
 
 If **neither** server is connected, both skills still work on **pasted** source. Never invent source or findings.

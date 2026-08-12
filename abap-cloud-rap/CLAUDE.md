@@ -19,7 +19,9 @@ Two MCP servers may be connected at the same time. They overlap only partly, and
 
 **Selection rule: for each capability, call the primary tool. Fall back only when the primary is absent from the session or returns a hard error** (tool not found, "user was logged off", unauthorized). Do not silently switch servers mid-task — say which one produced the result when it matters.
 
-**Detecting whether `arc-1` writes are enabled — do this before planning around them.** The gating is visible in the tool schema: when write scope is off, the mutating actions are simply **absent from the tool's `action` enum**. A read-only instance offers `SAPManage` with `features`/`probe`/`cache_stats` and no `create_package`; `SAPTransport` with `list`/`get`/`check` and no `create`/`release`; `SAPGit` with no `push`/`commit`. Check the enum you actually have before promising a write, and never call an action that is not in it.
+**Detecting whether `arc-1` writes are enabled — do this before planning around them.** The gating is visible in the tool schema: when write scope is off, `SAPWrite` and `SAPActivate` are **not exposed at all**, and the mutating actions are **absent from the remaining tools' `action` enums**. A read-only instance offers `SAPManage` with `features`/`probe`/`cache_stats` and no `create_package`; `SAPTransport` with `list`/`get`/`check` and no `create`/`release`; `SAPGit` with no `push`/`commit`. Check what you actually have before promising a write, and never call an action that is not in the enum you were given.
+
+**A write can still be refused after all that.** `SAP_ALLOWED_PACKAGES` (default `$TMP`) is enforced fail-closed on every mutation, including activation, against the object's *real* package. A refusal on a `Z*`/`Y*` object with writes enabled is the allowlist, not a broken connection — report it as a configuration limit rather than retrying.
 
 | Capability | Primary | Fallback |
 |---|---|---|
@@ -31,7 +33,7 @@ Two MCP servers may be connected at the same time. They overlap only partly, and
 | List ATC check variants | `arc-1` `SAPDiagnose action="atc_variants"` | ask the user for the variant name |
 | Run ABAP Unit | `abap-adt` `abap_run_unit_tests` | `arc-1` `SAPDiagnose action="unittest"` |
 | Syntax-check existing or draft source | `arc-1` `SAPDiagnose action="syntax"` | `abap-adt` `abap_creation-run_validation` (creation payloads only) |
-| Create objects / write source | `abap-adt` `abap_creation-create_object` (after `abap_creation-run_validation`) | `arc-1` write path, **when write scope is enabled** — dry-run first with `SAPDiagnose action="syntax"` and its `source` parameter |
+| Create objects / write source | `abap-adt` `abap_creation-create_object` (after `abap_creation-run_validation`) | `arc-1` `SAPWrite`, **when write scope is enabled** — dry-run first with `SAPDiagnose action="syntax"` and its `source` parameter |
 | Create a package | `abap-adt` `abap_creation-create_object` | `arc-1` `SAPManage action="create_package"` |
 | Generate a RAP service | `abap-adt` `abap_generators-*` | hand-crafted skeletons written through whichever write path is available |
 | Activate objects | `abap-adt` `abap_activate_objects` | `arc-1` activation, when write scope is enabled; confirm with `SAPRead type=INACTIVE_OBJECTS` that nothing is left inactive |
@@ -41,7 +43,7 @@ Two MCP servers may be connected at the same time. They overlap only partly, and
 | API release-contract state (C0–C4) | `arc-1` `SAPRead type=API_STATE` | ask the user to check in ADT |
 | Local lint / pretty-print | `arc-1` `SAPLint` | none |
 
-**Writing through `arc-1` — the extra obligations.** The official server validates a creation payload before it writes; `arc-1` does not do that for you. So when you fall back to the `arc-1` write path: (1) syntax-check the new source first with `SAPDiagnose action="syntax"` passing `source` — it validates without writing anything; (2) after writing, read the object back with `SAPRead` and confirm it matches what you intended; (3) activate, then check `SAPRead type=INACTIVE_OBJECTS` to prove nothing was left in a draft state. Skipping step 3 is how half-activated stacks happen.
+**Writing through `arc-1` — the extra obligations.** The official server validates a creation payload before it writes; `arc-1` does not do that for you. So when you fall back to `arc-1` `SAPWrite`: (1) syntax-check the new source first with `SAPDiagnose action="syntax"` passing `source` — it validates without writing anything; (2) after writing, read the object back with `SAPRead` and confirm it matches what you intended; (3) activate, then check `SAPRead type=INACTIVE_OBJECTS` to prove nothing was left in a draft state. Skipping step 3 is how half-activated stacks happen.
 
 If **neither** server is connected, every skill still works on **pasted** source. Never invent source, ATC findings, object names, or release states.
 
