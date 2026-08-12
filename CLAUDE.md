@@ -38,21 +38,29 @@ If existing legacy code is provided, your job is to **recognise the legacy patte
 
 ---
 
-## Tooling assumption — the SAP ABAP MCP Server
+## Tooling — official SAP ADT MCP first, ARC-1 as fallback
 
-All system access (read object source, write source, run ATC, run unit tests, browse repository, inspect releases) is assumed to go through the **official SAP ABAP MCP Server** distributed as part of `SAPSE.adt-vscode`.
+All system access goes through MCP servers. This library never implements its own connector.
 
-- Do **not** invent your own ABAP read/write tooling
-- Do **not** ask the user to paste source code if the MCP can fetch it
-- When you write code back to the system, do it via the MCP and confirm changes succeeded
-- For setup instructions, see `docs/mcp-setup.md`
+Two servers are in play, and the division of labour is deliberate:
 
-Known MCP limitations at the time of writing (`SAPSE.adt-vscode` 1.0):
-- No object-source read tool — the source of an existing class/CDS/BDEF cannot be fetched
-- No repository search
-- No ATC tool
+| Server | Role | Notes |
+|---|---|---|
+| **`abap-adt`** — official, in `SAPSE.adt-vscode` | **Everything that changes the system**, plus ATC | Tools take a `destination` parameter (`abap_list_destinations`). Still has **no source-read and no repository-search tool**. |
+| **`arc-1`** — community | **Reading, searching, dependency analysis, diagnostics**; also writes when the operator enables write scope | One system per instance, no destination selector. Write actions are gated behind `SAP_ALLOW_WRITES` and friends — **the gating is observable, not guessable: when writes are off, the mutating actions are absent from each tool's `action` enum.** |
 
-Skills that need read access (review, refactor, atc-remediation, clean-core-check) currently work on **pasted** source.
+**The rule for every skill: per capability, call the primary tool; fall back only when the primary is missing from the session or returns a hard error** (tool not found, `Your user was logged off`, unauthorized). Never invent source, findings, names, or release states — if neither server can answer, ask the user to paste. Never call an `arc-1` action that is not in the enum you were given.
+
+**Writing through `arc-1` costs an extra step.** The official server validates a creation payload before it writes; `arc-1` does not. Falling back to it for writes means: syntax-check first (`SAPDiagnose action="syntax"` with `source` — a true dry run), read the object back after writing, and confirm `SAPRead type=INACTIVE_OBJECTS` is clear after activating.
+
+The authoritative routing table lives in **each plugin's `CLAUDE.md`**, because skills read their own plugin's rule file at runtime and cannot reach this one. Keep the two copies consistent when either changes:
+
+- `clean-abap/CLAUDE.md` → `## Tooling` (read/search/lint/unit-test slice)
+- `abap-cloud-rap/CLAUDE.md` → `## Tooling` (full table, incl. generators, ATC quick fixes, API release state)
+
+Headline splits: source reads and repository search → `arc-1` `SAPRead` / `SAPSearch` / `SAPRead type=DEVC`; ATC → `abap-adt` `abap_atc_run` + `abap_atc_get_result`, falling back to `arc-1` `SAPDiagnose action="atc"`; RAP generators → `abap-adt` only (no other server has them); create/write/activate/transport → `abap-adt` first, `arc-1` when its write scope is on; API release contract (C0–C4) → read with `arc-1` `SAPRead type=API_STATE`, set with `SAPManage action="set_api_state"`.
+
+For setup instructions, see `docs/mcp-setup.md`.
 
 ---
 

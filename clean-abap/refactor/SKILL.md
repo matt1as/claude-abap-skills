@@ -16,16 +16,26 @@ You are refactoring ABAP source code to bring it into compliance with the Clean 
 
 Accept any of the following. If nothing is provided, ask which target the user wants.
 
-- A code block pasted into the conversation (the most reliable path today)
-- An ABAP object name — only works if a community MCP exposes source reads. The official `SAPSE.adt-vscode` 1.0 MCP does not.
-- A package name — only works with a community MCP that exposes repository search and source reads. Refactor object by object, never as a single bulk change.
+- An ABAP object name — read it with `arc-1` `SAPRead`
+- A package name — enumerate with `arc-1` `SAPRead type=DEVC`, then refactor object by object, never as a single bulk change
+- A code block pasted into the conversation — always works, and is the only path when no read-capable server is connected
 
-If only the official MCP is connected, ask the user to paste the source from ADT in VS Code; then paste the refactored version back manually.
+**Tool routing.** Read the `## Tooling` section in `../CLAUDE.md` before the first tool call. The two halves of this skill land on different servers:
+
+| Step | Primary | Fallback |
+|---|---|---|
+| Read the source | `arc-1` `SAPRead` | ask the user to paste it |
+| Find callers before touching a signature | `arc-1` `SAPNavigate action="references"` | ask the user; if unknown, skip the change |
+| Dry-run the refactored source | `arc-1` `SAPDiagnose action="syntax"` with `source` — validates without writing | skip, and rely on activation |
+| Write back and activate | `abap-adt` `abap_creation-create_object`, `abap_activate_objects` | `arc-1` write path when write scope is enabled; otherwise hand the diff to the user to paste in ADT |
+| Prove behaviour is preserved | `abap-adt` `abap_run_unit_tests` | `arc-1` `SAPDiagnose action="unittest"` |
+
+If only `arc-1` is connected, check whether its write actions are actually enabled before promising a write-back — when write scope is off, the mutating actions are absent from the tool's `action` enum. If they are absent, the refactor is **read-only**: produce the diff and hand it to the user. If they are present, write through `arc-1`, then **read the object back with `SAPRead` and confirm it matches the diff you showed** — the official server validates a creation payload before writing, and `arc-1` does not do that for you.
 
 ## Procedure
 
 1. **Load the rule set.** Read every `## RULE:` block in `../CLAUDE.md`. Those are the only refactoring targets.
-2. **Get the source.** If pasted inline, use it. If only an object name was given, attempt source-read via whichever MCP is connected; if no MCP exposes source reads, ask the user to paste it from ADT. The official `SAPSE.adt-vscode` 1.0 MCP does not have a source-read tool.
+2. **Get the source.** If pasted inline, use it. If an object name was given, read it with `arc-1` `SAPRead`. If no read-capable server is connected, ask the user to paste it from ADT.
 3. **Run the review first.** Internally, perform the same analysis as `/clean-abap:review`. Use the prioritised list as your refactor plan.
 4. **Refactor in passes**, in this order. Do not skip ahead:
    1. **Naming pass** — apply `use-problem-domain-names`, `no-magic-numbers-or-literals`
@@ -35,8 +45,9 @@ If only the official MCP is connected, ask the user to paste the source from ADT
    5. **Error pass** — apply `class-based-exceptions-not-sy-subrc`, `catch-specific-exceptions-not-cx-root`
    6. **Class shape pass** — apply `final-classes-and-private-members-by-default`, `prefer-new-over-create-object`
 5. **Preserve behaviour.** After every pass, mentally diff the program logic. If you cannot prove a change is behaviour-preserving (e.g. a refactor would change exception types caught upstream, would change SELECT result order, would alter authority checks), **stop and ask** instead of guessing.
-6. **Show the diff before writing back.** Produce a per-method or per-section before/after diff. Annotate every change with the rule name that motivated it.
-7. **Ask for confirmation before writing back via MCP.** Explicit confirmation per object — not a blanket yes for a package. After write-back, confirm the object activated cleanly.
+6. **Show the diff before writing back.** Produce a per-method or per-section before/after diff. Annotate every change with the rule name that motivated it. Syntax-check the result first with `arc-1` `SAPDiagnose action="syntax"` (passing `source`) — it validates the new source without writing anything, so a broken refactor never reaches the system.
+7. **Ask for confirmation before writing back.** Explicit confirmation per object — not a blanket yes for a package. Write via the official `abap-adt` server (or the `arc-1` write path if that is the only one enabled), then activate and confirm the object activated cleanly. When writing through `arc-1`, read the object back afterwards and confirm it matches the diff you showed.
+8. **Re-run the object's ABAP Unit tests after activation** (`abap-adt` `abap_run_unit_tests`, fallback `arc-1` `SAPDiagnose action="unittest"`). A behaviour-preserving refactor with no test evidence is a claim, not a proof — if the object has no tests, say so in the report.
 
 ## Behaviour preservation — non-negotiable
 
@@ -87,8 +98,12 @@ If a Clean ABAP rule appears to require one of the above, **flag it** in the rep
 ## Skipped
 <rule-name> at <location> — <one-line reason it would have changed behaviour>
 
+## Verification
+- Syntax check (arc-1 SAPDiagnose): pass / fail / not run
+- ABAP Unit after activation: N passed, N failed / object has no tests / not run
+
 ## Confirmation
-Write these changes back to <OBJECT NAME> via MCP? (yes / no / per-method)
+Write these changes back to <OBJECT NAME> via <abap-adt | arc-1>? (yes / no / per-method)
 ```
 
 ## Hard rules for this command

@@ -16,6 +16,11 @@ At the end of this setup:
 - `mcp__abap-adt__abap_generators-list_generators` returns the three RAP
   generators
 
+Optionally, a second read-capable MCP alongside it — see
+"Optional — add a read-capable MCP (ARC-1)" near the end of this page. The
+official server cannot read existing object source or search the repository, so
+without one, the review/refactor/audit skills work on pasted source only.
+
 If you want to use the RAP generator skill, launch Claude Code with a longer
 timeout:
 
@@ -285,6 +290,71 @@ MCP_TIMEOUT=600000 claude
 
 Without this, the local MCP server can be healthy while Claude Code still gives
 up too early on valid long-running generator operations.
+
+## Optional — add a read-capable MCP (ARC-1)
+
+The official server has no source-read and no repository-search tool. Everything
+in this repo that inspects existing code — `/clean-abap:review`,
+`/clean-abap:refactor`, `/abap-cloud-rap:clean-core-check`, and the
+post-generation review inside `/abap-cloud-rap:rap-bo-design` — therefore falls
+back to source you paste in, unless a second, read-capable MCP is connected.
+
+[ARC-1](https://github.com/arc-mcp/arc-1) is the community server this repo's
+skills are written against for that half of the work. It is **optional**: leave
+it out and every skill still runs, just on pasted source.
+
+Two things to understand before installing it:
+
+- ARC-1 binds to **one** SAP system per instance — there is no destination
+  selector. The official server keeps the multi-destination story.
+- ARC-1 **write** actions are gated behind server-side environment flags
+  (`SAP_ALLOW_WRITES`, `SAP_ALLOW_TRANSPORT_WRITES`, `SAP_ALLOW_GIT_WRITES`).
+  The skills route writes to the official server first and fall back to ARC-1
+  only when its write scope is actually enabled.
+
+### Checking whether ARC-1 writes are enabled
+
+You do not have to guess, and neither does Claude. The gating shows up in the
+tool schema itself: **when write scope is off, the mutating actions are absent
+from each tool's `action` enum.** A read-only instance looks like this:
+
+| Tool | Read-only enum | With write scope, also offers |
+|---|---|---|
+| `SAPManage` | `features`, `probe`, `cache_stats`, `flp_list_*` | `create_package`, `delete_package`, `change_package`, `set_api_state`, `flp_create_*` |
+| `SAPTransport` | `list`, `get`, `check`, `history`, `layers`, `targets` | `create`, `release`, `delete`, `reassign`, `remove_object`, `release_recursive` |
+| `SAPGit` | `list_repos`, `whoami`, `config`, `branches`, `history`, `objects`, `check`, `external_info` | `clone`, `pull`, `commit`, `push`, `stage`, `switch_branch`, `create_branch`, `unlink` |
+
+If you enabled writes but still see the read-only enums, the flags did not reach
+the running server process — restart it and reconnect the MCP, then re-check.
+
+### If you write through ARC-1
+
+The official server validates a creation payload before it writes; ARC-1 does
+not. The skills therefore add three steps around an ARC-1 write, and you should
+too if you drive it by hand:
+
+1. Dry-run: `SAPDiagnose action="syntax"` with the `source` parameter — it
+   validates the new source and writes nothing.
+2. After writing, read the object back with `SAPRead` and compare.
+3. After activating, confirm `SAPRead type=INACTIVE_OBJECTS` is clear. This is
+   what catches a half-activated RAP stack.
+
+Once both are connected, `claude mcp list` shows `abap-adt` and `arc-1`, and the
+skills route per capability — see the tool-routing table in `README.md` and in
+each plugin's `CLAUDE.md`.
+
+### Smoke test for the pair
+
+```text
+mcp__abap-adt__abap_list_destinations      # official server reachable
+mcp__arc-1__SAPRead   type=DEVC name=<your package>   # read path works
+mcp__arc-1__SAPDiagnose action=atc_variants variant=* # ATC variants + system default
+```
+
+If `abap_atc_run` fails with `Your user was logged off`, the ADT session behind
+the official server has expired — re-authenticate in VS Code. That is an auth
+failure, not a missing capability, and it is the main case where the skills fall
+back to ARC-1 for ATC.
 
 ## Recommended first smoke test
 

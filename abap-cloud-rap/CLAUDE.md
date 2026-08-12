@@ -10,6 +10,43 @@ When generating or reviewing code that touches CDS, BDEF, behavior implementatio
 
 ---
 
+## Tooling — official SAP ADT MCP first, ARC-1 as fallback
+
+Two MCP servers may be connected at the same time. They overlap only partly, and the split is deliberate:
+
+- **`abap-adt`** — the official SAP server shipped in `SAPSE.adt-vscode`. **Authoritative for anything that changes the system**, and for ATC. Its tools take a `destination` parameter; list them with `mcp__abap-adt__abap_list_destinations`.
+- **`arc-1`** — community server. **Authoritative for reading and searching**, which the official server does not offer at all. Bound to a single system — no destination selector. It can also create, write, and activate when the operator has enabled write scope (`SAP_ALLOW_WRITES` and the related flags), which makes it a genuine fallback for the write path too.
+
+**Selection rule: for each capability, call the primary tool. Fall back only when the primary is absent from the session or returns a hard error** (tool not found, "user was logged off", unauthorized). Do not silently switch servers mid-task — say which one produced the result when it matters.
+
+**Detecting whether `arc-1` writes are enabled — do this before planning around them.** The gating is visible in the tool schema: when write scope is off, the mutating actions are simply **absent from the tool's `action` enum**. A read-only instance offers `SAPManage` with `features`/`probe`/`cache_stats` and no `create_package`; `SAPTransport` with `list`/`get`/`check` and no `create`/`release`; `SAPGit` with no `push`/`commit`. Check the enum you actually have before promising a write, and never call an action that is not in it.
+
+| Capability | Primary | Fallback |
+|---|---|---|
+| Read object source | `arc-1` `SAPRead` | ask the user to paste from ADT |
+| Search repository, list a package | `arc-1` `SAPSearch`, `SAPRead type=DEVC` | ask the user |
+| Dependencies, where-used, CDS impact | `arc-1` `SAPContext`, `SAPNavigate` | ask the user |
+| **Run ATC** | `abap-adt` `abap_atc_run` + `abap_atc_get_result` | `arc-1` `SAPDiagnose action="atc"` |
+| ATC quick fixes | `abap-adt` `abap_atc_execute_deterministic_quickfixes`, `abap_atc_apply_ai_fix` + `abap_atc_get_ai_fix_result` | `arc-1` `SAPDiagnose action="quickfix"` → `"apply_quickfix"` |
+| List ATC check variants | `arc-1` `SAPDiagnose action="atc_variants"` | ask the user for the variant name |
+| Run ABAP Unit | `abap-adt` `abap_run_unit_tests` | `arc-1` `SAPDiagnose action="unittest"` |
+| Syntax-check existing or draft source | `arc-1` `SAPDiagnose action="syntax"` | `abap-adt` `abap_creation-run_validation` (creation payloads only) |
+| Create objects / write source | `abap-adt` `abap_creation-create_object` (after `abap_creation-run_validation`) | `arc-1` write path, **when write scope is enabled** — dry-run first with `SAPDiagnose action="syntax"` and its `source` parameter |
+| Create a package | `abap-adt` `abap_creation-create_object` | `arc-1` `SAPManage action="create_package"` |
+| Generate a RAP service | `abap-adt` `abap_generators-*` | hand-crafted skeletons written through whichever write path is available |
+| Activate objects | `abap-adt` `abap_activate_objects` | `arc-1` activation, when write scope is enabled; confirm with `SAPRead type=INACTIVE_OBJECTS` that nothing is left inactive |
+| Transports | `abap-adt` `abap_transport-get` / `-create` / `-unifiedDifference` | `arc-1` `SAPTransport` — `list`/`get`/`check` always, `create`/`release`/`reassign` when transport writes are enabled |
+| Release an object as an API (set C0–C4) | `arc-1` `SAPManage action="set_api_state"` | do it in ADT |
+| OData / service-binding info | `abap-adt` `abap_business_services-fetch_services`, `-fetch_service_information` | `arc-1` `SAPRead type=SRVB` |
+| API release-contract state (C0–C4) | `arc-1` `SAPRead type=API_STATE` | ask the user to check in ADT |
+| Local lint / pretty-print | `arc-1` `SAPLint` | none |
+
+**Writing through `arc-1` — the extra obligations.** The official server validates a creation payload before it writes; `arc-1` does not do that for you. So when you fall back to the `arc-1` write path: (1) syntax-check the new source first with `SAPDiagnose action="syntax"` passing `source` — it validates without writing anything; (2) after writing, read the object back with `SAPRead` and confirm it matches what you intended; (3) activate, then check `SAPRead type=INACTIVE_OBJECTS` to prove nothing was left in a draft state. Skipping step 3 is how half-activated stacks happen.
+
+If **neither** server is connected, every skill still works on **pasted** source. Never invent source, ATC findings, object names, or release states.
+
+---
+
 ## RULE: released-apis-only
 **Why**: ABAP Cloud language scope only allows objects with a public C1 release contract. Using an unreleased class, interface, function module, or CDS entity will fail syntax check, will not activate, and breaks the moment SAP changes the unreleased object.
 **Do**:
