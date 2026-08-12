@@ -43,7 +43,12 @@ Two MCP servers may be connected at the same time. They overlap only partly, and
 | API release-contract state (C0–C4) | `arc-1` `SAPRead type=API_STATE` | ask the user to check in ADT |
 | Local lint / pretty-print | `arc-1` `SAPLint` | none |
 
-**Writing through `arc-1` — the extra obligations.** The official server validates a creation payload before it writes; `arc-1` does not do that for you. So when you fall back to `arc-1` `SAPWrite`: (1) syntax-check the new source first with `SAPDiagnose action="syntax"` passing `source` — it validates without writing anything; (2) after writing, read the object back with `SAPRead` and confirm it matches what you intended; (3) activate, then check `SAPRead type=INACTIVE_OBJECTS` to prove nothing was left in a draft state. Skipping step 3 is how half-activated stacks happen.
+**Writing through `arc-1` — what it checks for you, and what it does not.** `arc-1` `SAPWrite` runs two pre-write layers, and only one of them stops a bad write:
+
+- **abaplint** (`SAP_LINT_BEFORE_WRITE`, default **on**) — **blocks** the write on lint errors, for `PROG`, `CLAS`, `INTF`, `INCL`, `DDLS`. `FUNC` is deliberately excluded, so a function module gets no lint gate.
+- **SAP's server-side syntax check** (`SAP_CHECK_BEFORE_WRITE`, default **off**) — compiles the proposed source without writing it, but is **advisory by design**: findings are appended to the write result and the source is written anyway. That is deliberate, not a bug. In a multi-object sequence, intermediate writes legitimately fail to compile until their dependencies land — a BDEF written before its behavior pool exists is the normal case.
+
+**So activation is the real gate, not the write.** A successful `SAPWrite` means "lint passed", never "this compiles". After writing through `arc-1`: (1) read the object back with `SAPRead` and confirm it matches what you intended; (2) run `SAPActivate`; (3) check `SAPRead type=INACTIVE_OBJECTS` is clear. Step 3 is what catches a half-activated stack, and it is the step that actually matters. When writing a single object with no pending dependencies, `SAPDiagnose action="syntax"` with `source` is still worth running first — it is a true dry run and turns a compile error into a pre-write finding rather than an activation failure.
 
 If **neither** server is connected, every skill still works on **pasted** source. Never invent source, ATC findings, object names, or release states.
 

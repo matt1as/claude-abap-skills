@@ -190,7 +190,7 @@ Notes worth knowing before you rely on this:
 
 - **Official-MCP tools take a `destination`**; ARC-1 is bound to one system with no selector. If you work against several systems, only the official server can switch.
 - **ARC-1 writes are opt-in and self-declaring.** They are gated behind server-side flags (`SAP_ALLOW_WRITES` and friends). The gating is observable rather than guessable: when write scope is off, the mutating actions are simply **absent from each tool's `action` enum**. The skills check that before promising a write.
-- **Writing through ARC-1 carries an extra obligation.** The official server validates a creation payload before it writes; ARC-1 does not. So the skills syntax-check with `SAPDiagnose action="syntax"` first (a true dry run — nothing is written), read the object back afterwards, and confirm `SAPRead type=INACTIVE_OBJECTS` is clear after activating.
+- **A successful ARC-1 write means "lint passed", not "this compiles."** `SAPWrite` blocks on abaplint errors by default (`SAP_LINT_BEFORE_WRITE`, `FUNC` excluded), and can additionally run SAP's server-side syntax check (`SAP_CHECK_BEFORE_WRITE`) — but that one is advisory by design, because intermediate writes in a multi-object sequence legitimately fail to compile until their dependencies land. Activation is the real gate, so the skills read the object back after writing and confirm `SAPRead type=INACTIVE_OBJECTS` is clear after activating.
 - **Neither server is required.** With nothing connected, all five skills still work on pasted source. They will never fabricate source, findings, or object names.
 
 ARC-1 is optional and community-maintained — install it only if you want the read/search half. See [`arc-mcp/arc-1`](https://github.com/arc-mcp/arc-1).

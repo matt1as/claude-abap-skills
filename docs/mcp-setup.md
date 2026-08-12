@@ -357,15 +357,31 @@ require `SAP_ALLOW_WRITES`.
 
 ### If you write through ARC-1
 
-The official server validates a creation payload before it writes; ARC-1 does
-not. The skills therefore add three steps around an ARC-1 write, and you should
-too if you drive it by hand:
+ARC-1 validates before it writes, in two layers — but only one of them stops a
+bad write, and it is worth knowing which:
 
-1. Dry-run: `SAPDiagnose action="syntax"` with the `source` parameter — it
-   validates the new source and writes nothing.
-2. After writing, read the object back with `SAPRead` and compare.
-3. After activating, confirm `SAPRead type=INACTIVE_OBJECTS` is clear. This is
-   what catches a half-activated RAP stack.
+| Layer | Env var | Default | Blocks the write? |
+|---|---|---|---|
+| abaplint | `SAP_LINT_BEFORE_WRITE` | on | **Yes**, on lint errors — for `PROG`, `CLAS`, `INTF`, `INCL`, `DDLS`. `FUNC` is excluded by design (abaplint cannot parse source-based FM signatures). |
+| SAP server-side syntax check | `SAP_CHECK_BEFORE_WRITE` | off | **No** — findings are appended to the write result, the source is written regardless. |
+
+The non-blocking behaviour is deliberate, not an oversight: in a multi-object
+edit, intermediate writes legitimately fail to compile until their dependencies
+land — a BDEF written before its behavior pool is the normal case — so real
+blocking is deferred to activation.
+
+**So a successful write means "lint passed", never "this compiles."** The steps
+that actually protect you, which the skills follow and you should too:
+
+1. After writing, read the object back with `SAPRead` and compare.
+2. Run `SAPActivate`.
+3. Confirm `SAPRead type=INACTIVE_OBJECTS` is clear. This is what catches a
+   half-activated RAP stack.
+
+For a **single** object with no pending dependencies, `SAPDiagnose
+action="syntax"` with the `source` parameter is still worth running first — a
+true dry run that turns a compile error into a pre-write finding. Do not use it
+as a gate when writing a multi-object stack.
 
 Once both are connected, `claude mcp list` shows `abap-adt` and `arc-1`, and the
 skills route per capability — see the tool-routing table in `README.md` and in

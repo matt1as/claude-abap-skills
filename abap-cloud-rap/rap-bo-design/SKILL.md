@@ -101,7 +101,7 @@ Only when no generator fits. Emit:
 - BDEF — `managed implementation in class zbp_<root> unique; strict ( 2 ); with draft;` if drafts
 - Behavior pool class — one per entity, `FINAL`, `PRIVATE`-constructor, local handler classes for validations / determinations / actions
 
-Each is then created via `mcp__abap-adt__abap_creation-create_object` after `abap_creation-run_validation`. If the official server is unavailable and `arc-1` `SAPWrite` is enabled, write them there instead — but syntax-check every artifact with `SAPDiagnose action="syntax"` first (`arc-1` has no pre-write validation of its own), and after activating, confirm `SAPRead type=INACTIVE_OBJECTS` is clear. A hand-crafted stack left half-activated is worse than no stack.
+Each is then created via `mcp__abap-adt__abap_creation-create_object` after `abap_creation-run_validation`. If the official server is unavailable and `arc-1` `SAPWrite` is enabled, write them there instead — writing the stack in dependency order, then `SAPActivate`, then confirm `SAPRead type=INACTIVE_OBJECTS` is clear. **Do not treat a per-artifact syntax check as a gate here**: writing a RAP stack means intermediate states that legitimately do not compile (a BDEF before its behavior pool, a projection before its interface view), which is exactly why `arc-1`'s server-side pre-write check is advisory. Activation is the gate. A hand-crafted stack left half-activated is worse than no stack.
 
 ## Post-generation review
 

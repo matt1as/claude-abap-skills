@@ -51,7 +51,7 @@ Two servers are in play, and the division of labour is deliberate:
 
 **The rule for every skill: per capability, call the primary tool; fall back only when the primary is missing from the session or returns a hard error** (tool not found, `Your user was logged off`, unauthorized). Never invent source, findings, names, or release states — if neither server can answer, ask the user to paste. Never call an `arc-1` action that is not in the enum you were given.
 
-**Writing through `arc-1` costs an extra step.** The official server validates a creation payload before it writes; `arc-1` does not. Falling back to it for writes means: syntax-check first (`SAPDiagnose action="syntax"` with `source` — a true dry run), read the object back after writing, and confirm `SAPRead type=INACTIVE_OBJECTS` is clear after activating.
+**A successful `arc-1` write means "lint passed", not "this compiles."** `SAPWrite` blocks on abaplint errors by default (`SAP_LINT_BEFORE_WRITE`; `FUNC` is excluded), and can also run SAP's server-side syntax check (`SAP_CHECK_BEFORE_WRITE`, off by default) — but that one is advisory by design, since intermediate writes in a multi-object sequence legitimately fail to compile until their dependencies land. **Activation is the real gate**: read the object back after writing, run `SAPActivate`, and confirm `SAPRead type=INACTIVE_OBJECTS` is clear.
 
 The authoritative routing table lives in **each plugin's `CLAUDE.md`**, because skills read their own plugin's rule file at runtime and cannot reach this one. Keep the two copies consistent when either changes:
 

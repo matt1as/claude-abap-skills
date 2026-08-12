@@ -26,7 +26,7 @@ Two MCP servers may be connected at the same time, and the split between them is
 | Callers / where-used before a signature change | `arc-1` `SAPNavigate action="references"`, `SAPContext` | ask the user |
 | Run ATC | `abap-adt` `abap_atc_run` + `abap_atc_get_result` | `arc-1` `SAPDiagnose action="atc"` |
 | Run ABAP Unit (regression proof after refactor) | `abap-adt` `abap_run_unit_tests` | `arc-1` `SAPDiagnose action="unittest"` |
-| Syntax-check refactored source before write-back | `arc-1` `SAPDiagnose action="syntax"` (pass `source` for a dry run) | write, then activate and read the error |
+| Syntax-check refactored source before write-back | `arc-1` `SAPDiagnose action="syntax"` (pass `source` for a dry run — safe here, since a refactor touches one object with no pending dependencies) | write, then activate and read the error |
 | Write source back / activate | `abap-adt` (`abap_creation-*`, `abap_activate_objects`) | `arc-1` `SAPWrite` + `SAPActivate` when write scope is enabled — syntax-check with `SAPDiagnose action="syntax"` first, read back after; otherwise hand the diff to the user to paste in ADT |
 | Local lint / pretty-print | `arc-1` `SAPLint` | none |
 
