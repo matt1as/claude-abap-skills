@@ -53,6 +53,8 @@ Two servers are in play, and the division of labour is deliberate:
 
 **A successful `arc-1` write means "lint passed", not "this compiles."** `SAPWrite` blocks on abaplint errors by default (`SAP_LINT_BEFORE_WRITE`; `FUNC` is excluded), and can also run SAP's server-side syntax check (`SAP_CHECK_BEFORE_WRITE`, off by default) — but that one is advisory by design, since intermediate writes in a multi-object sequence legitimately fail to compile until their dependencies land. **Activation is the real gate**: read the object back after writing, run `SAPActivate`, and confirm `SAPRead type=INACTIVE_OBJECTS` is clear.
 
+**Capability claims here are dated, the routing rule is not.** The split above reflects `SAPSE.adt-vscode` **1.1.1** (verified 2026-08); 1.1.1 added ATC, which earlier versions lacked. Skills decide by asking *"is this tool present in this session"*, never by version number, so a server that grows a capability is picked up automatically. When the live tool list and this document disagree, the live list wins and the document is stale.
+
 The authoritative routing table lives in **each plugin's `CLAUDE.md`**, because skills read their own plugin's rule file at runtime and cannot reach this one. Keep the two copies consistent when either changes:
 
 - `clean-abap/CLAUDE.md` → `## Tooling` (read/search/lint/unit-test slice)

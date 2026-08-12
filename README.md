@@ -186,6 +186,8 @@ So the skills do not pick a server; they pick a server **per capability**:
 | Transports                              | `abap-adt` `abap_transport-*`                               | `arc-1` `SAPTransport`                |
 | API release contract (C0–C4)            | read `arc-1` `SAPRead type=API_STATE` / set `SAPManage action="set_api_state"` | ADT |
 
+**This table is an observation, not a contract.** It reflects `SAPSE.adt-vscode` **1.1.1** (verified 2026-08) and a contemporaneous ARC-1 — notably, 1.1.1 ships ATC, which earlier versions did not. Both servers gain tools over time, so the skills key off *"is this tool present in the session"*, never off a version number. If the live tool list disagrees with this table, the live list wins.
+
 Notes worth knowing before you rely on this:
 
 - **Official-MCP tools take a `destination`**; ARC-1 is bound to one system with no selector. If you work against several systems, only the official server can switch.

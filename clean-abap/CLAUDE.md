@@ -27,8 +27,10 @@ Two MCP servers may be connected at the same time, and the split between them is
 | Run ATC | `abap-adt` `abap_atc_run` + `abap_atc_get_result` | `arc-1` `SAPDiagnose action="atc"` |
 | Run ABAP Unit (regression proof after refactor) | `abap-adt` `abap_run_unit_tests` | `arc-1` `SAPDiagnose action="unittest"` |
 | Syntax-check refactored source before write-back | `arc-1` `SAPDiagnose action="syntax"` (pass `source` for a dry run — safe here, since a refactor touches one object with no pending dependencies) | write, then activate and read the error |
-| Write source back / activate | `abap-adt` (`abap_creation-*`, `abap_activate_objects`) | `arc-1` `SAPWrite` + `SAPActivate` when write scope is enabled — syntax-check with `SAPDiagnose action="syntax"` first, read back after; otherwise hand the diff to the user to paste in ADT |
+| Write source back / activate | `abap-adt` (`abap_creation-*`, `abap_activate_objects`) | `arc-1` `SAPWrite` + `SAPActivate` when write scope is enabled — read back and activate after; otherwise hand the diff to the user to paste in ADT |
 | Local lint / pretty-print | `arc-1` `SAPLint` | none |
+
+**This table is an observation, not a contract.** It reflects `SAPSE.adt-vscode` **1.1.1** (verified 2026-08) and a contemporaneous `arc-1`. Both servers gain tools over time. If the live tool list disagrees with this table — a capability listed here as missing turns out to be present, or an action is gone — **trust the live list**, use the primary you actually have, and say that the table is out of date. Never skip a primary because this document says it lacks something.
 
 If **neither** server is connected, both skills still work on **pasted** source. Never invent source or findings.
 

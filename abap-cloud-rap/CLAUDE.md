@@ -33,15 +33,17 @@ Two MCP servers may be connected at the same time. They overlap only partly, and
 | List ATC check variants | `arc-1` `SAPDiagnose action="atc_variants"` | ask the user for the variant name |
 | Run ABAP Unit | `abap-adt` `abap_run_unit_tests` | `arc-1` `SAPDiagnose action="unittest"` |
 | Syntax-check existing or draft source | `arc-1` `SAPDiagnose action="syntax"` | `abap-adt` `abap_creation-run_validation` (creation payloads only) |
-| Create objects / write source | `abap-adt` `abap_creation-create_object` (after `abap_creation-run_validation`) | `arc-1` `SAPWrite`, **when write scope is enabled** — dry-run first with `SAPDiagnose action="syntax"` and its `source` parameter |
+| Create objects / write source | `abap-adt` `abap_creation-create_object` (after `abap_creation-run_validation`) | `arc-1` `SAPWrite`, **when write scope is enabled** — see the pre-write note below |
 | Create a package | `abap-adt` `abap_creation-create_object` | `arc-1` `SAPManage action="create_package"` |
 | Generate a RAP service | `abap-adt` `abap_generators-*` | hand-crafted skeletons written through whichever write path is available |
-| Activate objects | `abap-adt` `abap_activate_objects` | `arc-1` activation, when write scope is enabled; confirm with `SAPRead type=INACTIVE_OBJECTS` that nothing is left inactive |
+| Activate objects | `abap-adt` `abap_activate_objects` | `arc-1` `SAPActivate`, when write scope is enabled; confirm with `SAPRead type=INACTIVE_OBJECTS` that nothing is left inactive |
 | Transports | `abap-adt` `abap_transport-get` / `-create` / `-unifiedDifference` | `arc-1` `SAPTransport` — `list`/`get`/`check` always, `create`/`release`/`reassign` when transport writes are enabled |
 | Release an object as an API (set C0–C4) | `arc-1` `SAPManage action="set_api_state"` | do it in ADT |
 | OData / service-binding info | `abap-adt` `abap_business_services-fetch_services`, `-fetch_service_information` | `arc-1` `SAPRead type=SRVB` |
 | API release-contract state (C0–C4) | `arc-1` `SAPRead type=API_STATE` | ask the user to check in ADT |
 | Local lint / pretty-print | `arc-1` `SAPLint` | none |
+
+**This table is an observation, not a contract.** It reflects `SAPSE.adt-vscode` **1.1.1** (verified 2026-08) and a contemporaneous `arc-1`. Both servers gain tools over time. If the live tool list disagrees with this table — a capability listed here as missing turns out to be present, or an action is gone — **trust the live list**, use the primary you actually have, and say that the table is out of date. Never skip a primary because this document says it lacks something.
 
 **Writing through `arc-1` — what it checks for you, and what it does not.** `arc-1` `SAPWrite` runs two pre-write layers, and only one of them stops a bad write:
 
