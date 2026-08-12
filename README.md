@@ -10,12 +10,15 @@ Two Claude Code plugins for modern ABAP development — SAP BTP ABAP Environment
 
 A collection of **always-on rules, prompt templates, and slash commands** that turn raw AI-agent output into production-quality modern ABAP, RAP, and ABAP CDS.
 
-This is **not** an MCP server. There is no system connector code here. All system access — reading objects, writing source, running ATC, executing ABAP Unit — is assumed to flow through the **official SAP ABAP MCP Server**, distributed as part of the `SAPSE.adt-vscode` VS Code extension.
+This is **not** an MCP server. There is no system connector code here. All system access — reading objects, writing source, running ATC, executing ABAP Unit — flows through MCP servers you connect yourself.
 
 | Component                                  | Role                                                                         |
 |--------------------------------------------|------------------------------------------------------------------------------|
-| `SAPSE.adt-vscode` (official SAP MCP)      | **Hands & eyes** — create/activate objects, run ATC, run unit tests, generate RAP services |
+| `SAPSE.adt-vscode` (official SAP MCP)      | **Hands** — create/activate objects, run ATC, run unit tests, generate RAP services, transports |
+| [ARC-1](https://github.com/arc-mcp/arc-1) (community MCP, optional) | **Eyes** — read source, search the repository, dependency/where-used analysis, API release state; also a second pair of hands when its write scope is enabled |
 | `claude-abap-skills` (this repo)           | **Brain** — what to write, what to avoid, how to structure RAP, how to review |
+
+The skills route **per capability**: the official server first for anything that changes the system and for ATC, ARC-1 for everything read-shaped (which the official server does not offer at all), pasted source when neither is connected. See "Tool routing" below.
 
 ---
 
@@ -61,6 +64,7 @@ PRs adding content for unsupported scopes will be closed — see `CONTRIBUTING.m
 1. **[Claude Code](https://docs.claude.com/en/docs/claude-code)** installed
 2. The **official SAP ABAP MCP Server**, distributed as part of the [`SAPSE.adt-vscode`](https://marketplace.visualstudio.com/items?itemName=SAPSE.adt-vscode) extension, installed and connected to your ABAP system. Enable it under VS Code settings: `adt.mcpServer.enabled: true`
 3. A target system: BTP ABAP Environment or S/4HANA on-prem in Cloud development model
+4. *Optional but recommended* — a read-capable MCP such as [ARC-1](https://github.com/arc-mcp/arc-1). Without one, the review, refactor, and clean-core-check skills can only work on source you paste in, because the official server cannot read existing objects.
 
 See `docs/mcp-setup.md` for connection details.
 
@@ -161,25 +165,37 @@ claude-abap-skills/
 
 ---
 
-## Known limitations of the official ADT MCP
+## Tool routing — official MCP first, ARC-1 as fallback
 
-`SAPSE.adt-vscode` 1.0 ships an MCP server tagged as "experimental" in its manifest. It is **creation-focused** — strong for bootstrapping a fresh RAP service end-to-end, weak for everything else.
+The official `SAPSE.adt-vscode` MCP is **creation-focused**: strong at bootstrapping and changing a system, and it now ships ATC — but it still has no way to *read* an existing object or *search* the repository. ARC-1 is the mirror image: rich reads, gated writes.
 
-| Capability                                          | Status |
-|-----------------------------------------------------|--------|
-| Create new objects (class, CDS, BDEF, service def/binding, access control, …) | ✓ |
-| Generate complete RAP UI service in one call        | ✓ (`x-ui-service` / `ui-service` / `webapi-service`) |
-| Activate objects                                    | ✓ |
-| Run ABAP Unit tests                                 | ✓ |
-| Create / inspect transports                         | ✓ |
-| Inspect OData service info of existing bindings     | ✓ |
-| **Read source of an existing object**               | ✗ |
-| **Search the repository**                           | ✗ |
-| **Run ATC**                                         | ✗ |
+So the skills do not pick a server; they pick a server **per capability**:
 
-Skills affected: `review`, `refactor`, `atc-remediation`, `clean-core-check` currently work on **pasted** source rather than MCP-fetched source. The `rap-bo-design` skill is a perfect fit and uses the generators end-to-end.
+| Capability                              | Primary                                                     | Fallback                              |
+|-----------------------------------------|-------------------------------------------------------------|---------------------------------------|
+| Read source of an existing object       | `arc-1` `SAPRead`                                           | paste from ADT                        |
+| Search repository / list a package      | `arc-1` `SAPSearch`, `SAPRead type=DEVC`                    | ask the user                          |
+| Dependencies, where-used, CDS impact    | `arc-1` `SAPContext`, `SAPNavigate`                         | ask the user                          |
+| Run ATC                                 | `abap-adt` `abap_atc_run` + `abap_atc_get_result`           | `arc-1` `SAPDiagnose action="atc"`    |
+| ATC quick fixes                         | `abap-adt` deterministic quickfixes / AI fix                | `arc-1` `SAPDiagnose` quickfix        |
+| List ATC check variants                 | `arc-1` `SAPDiagnose action="atc_variants"`                 | ask the user                          |
+| Run ABAP Unit                           | `abap-adt` `abap_run_unit_tests`                            | `arc-1` `SAPDiagnose action="unittest"` |
+| Syntax-check existing / draft source    | `arc-1` `SAPDiagnose action="syntax"`                       | activate and read the error           |
+| Generate a full RAP stack                | `abap-adt` `abap_generators-*`                              | none — only SAP ships the generators  |
+| Create objects, write source, activate  | `abap-adt` (`abap_creation-*`, `abap_activate_objects`)     | `arc-1` `SAPWrite` + `SAPActivate`, when write scope is on |
+| Transports                              | `abap-adt` `abap_transport-*`                               | `arc-1` `SAPTransport`                |
+| API release contract (C0–C4)            | read `arc-1` `SAPRead type=API_STATE` / set `SAPManage action="set_api_state"` | ADT |
 
-**Forward-looking.** The MCP is tagged `"experimental"` in the extension manifest, which strongly suggests its capability set will grow over the next releases. When source reads, repository search, or an ATC tool ship, the affected skills will pick them up without changes to their contracts — each `SKILL.md` already says *try the MCP first, fall back to paste*. Treat the current paste-only flows as transitional, not architectural.
+**This table is an observation, not a contract.** It reflects `SAPSE.adt-vscode` **1.1.1** (verified 2026-08) and a contemporaneous ARC-1 — notably, 1.1.1 ships ATC, which earlier versions did not. Both servers gain tools over time, so the skills key off *"is this tool present in the session"*, never off a version number. If the live tool list disagrees with this table, the live list wins.
+
+Notes worth knowing before you rely on this:
+
+- **Official-MCP tools take a `destination`**; ARC-1 is bound to one system with no selector. If you work against several systems, only the official server can switch.
+- **ARC-1 writes are opt-in and self-declaring.** They are gated behind server-side flags (`SAP_ALLOW_WRITES` and friends). The gating is observable rather than guessable: when write scope is off, the mutating actions are simply **absent from each tool's `action` enum**. The skills check that before promising a write.
+- **A successful ARC-1 write means "lint passed", not "this compiles."** `SAPWrite` blocks on abaplint errors by default (`SAP_LINT_BEFORE_WRITE`, `FUNC` excluded), and can additionally run SAP's server-side syntax check (`SAP_CHECK_BEFORE_WRITE`) — but that one is advisory by design, because intermediate writes in a multi-object sequence legitimately fail to compile until their dependencies land. Activation is the real gate, so the skills read the object back after writing and confirm `SAPRead type=INACTIVE_OBJECTS` is clear after activating.
+- **Neither server is required.** With nothing connected, all five skills still work on pasted source. They will never fabricate source, findings, or object names.
+
+ARC-1 is optional and community-maintained — install it only if you want the read/search half. See [`arc-mcp/arc-1`](https://github.com/arc-mcp/arc-1).
 
 ---
 

@@ -16,6 +16,11 @@ At the end of this setup:
 - `mcp__abap-adt__abap_generators-list_generators` returns the three RAP
   generators
 
+Optionally, a second read-capable MCP alongside it — see
+"Optional — add a read-capable MCP (ARC-1)" near the end of this page. The
+official server cannot read existing object source or search the repository, so
+without one, the review/refactor/audit skills work on pasted source only.
+
 If you want to use the RAP generator skill, launch Claude Code with a longer
 timeout:
 
@@ -285,6 +290,115 @@ MCP_TIMEOUT=600000 claude
 
 Without this, the local MCP server can be healthy while Claude Code still gives
 up too early on valid long-running generator operations.
+
+## Optional — add a read-capable MCP (ARC-1)
+
+The official server has no source-read and no repository-search tool. Everything
+in this repo that inspects existing code — `/clean-abap:review`,
+`/clean-abap:refactor`, `/abap-cloud-rap:clean-core-check`, and the
+post-generation review inside `/abap-cloud-rap:rap-bo-design` — therefore falls
+back to source you paste in, unless a second, read-capable MCP is connected.
+
+[ARC-1](https://github.com/arc-mcp/arc-1) is the community server this repo's
+skills are written against for that half of the work. It is **optional**: leave
+it out and every skill still runs, just on pasted source.
+
+Two things to understand before installing it:
+
+- ARC-1 binds to **one** SAP system per instance — there is no destination
+  selector. The official server keeps the multi-destination story.
+- ARC-1 **write** actions are gated behind server-side environment flags
+  (`SAP_ALLOW_WRITES`, `SAP_ALLOW_TRANSPORT_WRITES`, `SAP_ALLOW_GIT_WRITES`).
+  The skills route writes to the official server first and fall back to ARC-1
+  only when its write scope is actually enabled.
+
+### Checking whether ARC-1 writes are enabled
+
+You do not have to guess, and neither does Claude. The gating shows up in the
+tool schema itself: **when write scope is off, the mutating actions are absent
+from each tool's `action` enum.** A read-only instance looks like this:
+
+| Tool | Read-only enum | With write scope, also offers |
+|---|---|---|
+| `SAPManage` | `features`, `probe`, `cache_stats`, `flp_list_*` | `create_package`, `delete_package`, `change_package`, `set_api_state`, `flp_create_*` |
+| `SAPTransport` | `list`, `get`, `check`, `history`, `layers`, `targets` | `create`, `release`, `delete`, `reassign`, `remove_object`, `release_recursive` |
+| `SAPGit` | `list_repos`, `whoami`, `config`, `branches`, `history`, `objects`, `check`, `external_info` | `clone`, `pull`, `commit`, `push`, `stage`, `switch_branch`, `create_branch`, `unlink` |
+
+With write scope on, two further tools appear that are absent entirely in
+read-only mode: **`SAPWrite`** (create/update object source) and
+**`SAPActivate`**. `SAPQuery` appears when `SAP_ALLOW_DATA_PREVIEW` /
+`SAP_ALLOW_FREE_SQL` are set.
+
+If you enabled writes but still see the read-only enums, the flags did not reach
+the running server process — restart it and reconnect the MCP, then re-check.
+The most common cause is setting the flag in one registration while a *different*
+one is live: ARC-1 can be registered both as a Claude Code plugin (which has its
+own `sap_allow_writes` toggle in `userConfig`) and by hand via `claude mcp add`.
+Those are separate server entries with separate env; the flag has to be on the
+one that is actually running.
+
+### `SAP_ALLOW_WRITES` alone is not enough
+
+Writes are also constrained by **`SAP_ALLOWED_PACKAGES`, which defaults to
+`$TMP`** and is enforced fail-closed on every mutation — including activation —
+against the object's *real* package. Enabling writes without widening this
+produces refusals on any object in a normal `Z*` / `Y*` package, which reads like
+a broken connection but is the allowlist doing its job.
+
+Set it to cover the packages you actually develop in, e.g.:
+
+```bash
+--env 'SAP_ALLOWED_PACKAGES=$TMP,Y*,Z*'
+```
+
+Quote the value — an unquoted `$TMP` is expanded by your shell before ARC-1 ever
+sees it. `SAP_ALLOW_TRANSPORT_WRITES` and `SAP_ALLOW_GIT_WRITES` each *also*
+require `SAP_ALLOW_WRITES`.
+
+### If you write through ARC-1
+
+ARC-1 validates before it writes, in two layers — but only one of them stops a
+bad write, and it is worth knowing which:
+
+| Layer | Env var | Default | Blocks the write? |
+|---|---|---|---|
+| abaplint | `SAP_LINT_BEFORE_WRITE` | on | **Yes**, on lint errors — for `PROG`, `CLAS`, `INTF`, `INCL`, `DDLS`. `FUNC` is excluded by design (abaplint cannot parse source-based FM signatures). |
+| SAP server-side syntax check | `SAP_CHECK_BEFORE_WRITE` | off | **No** — findings are appended to the write result, the source is written regardless. |
+
+The non-blocking behaviour is deliberate, not an oversight: in a multi-object
+edit, intermediate writes legitimately fail to compile until their dependencies
+land — a BDEF written before its behavior pool is the normal case — so real
+blocking is deferred to activation.
+
+**So a successful write means "lint passed", never "this compiles."** The steps
+that actually protect you, which the skills follow and you should too:
+
+1. After writing, read the object back with `SAPRead` and compare.
+2. Run `SAPActivate`.
+3. Confirm `SAPRead type=INACTIVE_OBJECTS` is clear. This is what catches a
+   half-activated RAP stack.
+
+For a **single** object with no pending dependencies, `SAPDiagnose
+action="syntax"` with the `source` parameter is still worth running first — a
+true dry run that turns a compile error into a pre-write finding. Do not use it
+as a gate when writing a multi-object stack.
+
+Once both are connected, `claude mcp list` shows `abap-adt` and `arc-1`, and the
+skills route per capability — see the tool-routing table in `README.md` and in
+each plugin's `CLAUDE.md`.
+
+### Smoke test for the pair
+
+```text
+mcp__abap-adt__abap_list_destinations      # official server reachable
+mcp__arc-1__SAPRead   type=DEVC name=<your package>   # read path works
+mcp__arc-1__SAPDiagnose action=atc_variants variant=* # ATC variants + system default
+```
+
+If `abap_atc_run` fails with `Your user was logged off`, the ADT session behind
+the official server has expired — re-authenticate in VS Code. That is an auth
+failure, not a missing capability, and it is the main case where the skills fall
+back to ARC-1 for ATC.
 
 ## Recommended first smoke test
 

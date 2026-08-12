@@ -12,22 +12,34 @@ Walk through ATC violations from the connected ABAP system and fix them methodic
 
 You are taking ATC (ABAP Test Cockpit) results, grouping them by check category, and proposing a concrete fix for each — applying the rules in `../CLAUDE.md`. Pseudo-comment suppressions are off-limits unless the user explicitly justifies and approves them.
 
-**MCP caveat (read carefully).** The official `SAPSE.adt-vscode` 1.0 MCP does **not** expose an ATC tool. To use this skill today, the user must paste ATC results (from ADT in VS Code) inline, or attach a community MCP that exposes ATC. Do not invent ATC results from imagination.
+**Tool routing (read carefully).** Read the `## Tooling` section in `../CLAUDE.md` before the first tool call and follow it. For this skill the routing is:
+
+| Step | Primary | Fallback |
+|---|---|---|
+| Run the ATC check | `abap-adt` `abap_atc_run` → poll `abap_atc_get_result` | `arc-1` `SAPDiagnose action="atc"` |
+| Discover check variants | `arc-1` `SAPDiagnose action="atc_variants"` | ask the user for the variant name |
+| Read the offending source | `arc-1` `SAPRead` (use `grep=` to pull just the finding's lines) | ask the user to paste it |
+| Mechanical fixes | `abap-adt` `abap_atc_execute_deterministic_quickfixes`; for the rest, `abap_atc_apply_ai_fix` + `abap_atc_get_ai_fix_result` | `arc-1` `SAPDiagnose action="quickfix"` → `"apply_quickfix"` (returns deltas, writes nothing) |
+| Write the fix back and activate | `abap-adt` `abap_creation-create_object` / `abap_activate_objects` | `arc-1` `SAPWrite` + `SAPActivate` when write scope is enabled — syntax-check with `SAPDiagnose action="syntax"` first, read back after; otherwise hand the diff to the user |
+
+If neither server exposes ATC, ask the user to paste ATC results from ADT. **Never invent ATC findings.**
+
+An expired session shows up as an error like `Your user was logged off` — that is an auth failure on that server, not a missing capability. Fall back for this run and tell the user which server needs re-authentication.
 
 ## Inputs to collect
 
 If not provided, ask which of these to target. Default to the narrowest scope.
 
 - A single ABAP object name
-- A package name
+- A package name (list its contents first with `arc-1` `SAPRead type=DEVC` so the user can confirm the scope)
 - A transport request number
-- An existing ATC run / result ID
+- An existing ATC run / result ID (`abap_atc_get_result` with the stored `worklistId`)
 
-Also ask which check variant to run against, defaulting to **`ABAP_CLOUD_DEVELOPMENT_DEFAULT`** for ABAP Cloud development scope.
+Also ask which check variant to run against, defaulting to **`ABAP_CLOUD_DEVELOPMENT_DEFAULT`** for ABAP Cloud development scope. Confirm it exists with `arc-1` `SAPDiagnose action="atc_variants"` rather than assuming.
 
 ## Procedure
 
-1. **Get ATC results.** If the connected MCP exposes an ATC tool, run it against the chosen scope and variant. Otherwise — and that includes the official `SAPSE.adt-vscode` 1.0 MCP, which has no ATC tool — ask the user to paste ATC results from ADT or attach a community MCP that does.
+1. **Get ATC results.** Run the check per the tool-routing table above — `abap-adt` `abap_atc_run` first, `arc-1` `SAPDiagnose action="atc"` on hard failure, pasted output only when neither works. `abap_atc_run` returns a `worklistId`; the run is asynchronous, so poll `abap_atc_get_result` until the counts stop changing before you start grouping.
 2. **Group findings by check category.** Typical categories:
    - **Clean Core / Cloud compatibility** — unreleased API usage, direct SELECT on SAP-owned tables, language-version violations
    - **Security & Authorization** — missing authorization checks, unsafe SQL, hard-coded user IDs
@@ -46,7 +58,7 @@ Also ask which check variant to run against, defaulting to **`ABAP_CLOUD_DEVELOP
    - **Ask-before-applying** — fixes that touch logic shape but not semantics: `EXPORTING → RETURNING` (only if no caller depends on `IS SUPPLIED`), method extraction, magic-number → named constant.
    - **Manual only** — fixes that change interfaces, exceptions, or data access patterns: replacing `SELECT FROM vbak` with `SELECT FROM I_SalesOrder` (column names differ), replacing unreleased function modules, removing a missing `authorization` block.
 5. **Never suppress with pseudo-comments unsolicited.** `"#EC NOTEXT`, `"#EC CI_USAGE_OK`, and friends are not fixes. Refuse to insert them by default. If the user requests suppression, demand: (a) the specific check name, (b) a one-sentence written justification, (c) a JIRA/issue link if one exists. Emit the pseudo-comment with the justification in a comment above it.
-6. **After each batch of fixes, re-run ATC via MCP** and report the delta: violations resolved, violations remaining, new violations introduced (if any — back out the offending change).
+6. **After each batch of fixes, re-run ATC on the same scope and variant** — via the same server you used for the baseline, so the counts are comparable — and report the delta: violations resolved, violations remaining, new violations introduced (if any — back out the offending change).
 
 ## Output format
 
@@ -54,6 +66,7 @@ Also ask which check variant to run against, defaulting to **`ABAP_CLOUD_DEVELOP
 # ATC Remediation — <SCOPE>
 
 Variant: <check variant>
+Results from: abap-adt (worklistId <id>) | arc-1 SAPDiagnose | pasted by user
 Total findings: <N>
 
 ## Category breakdown
@@ -97,7 +110,8 @@ Total findings: <N>
 
 ## Hard rules for this command
 
-- **Prefer ATC via MCP when one is available.** Fall back to pasted ATC output only when no MCP exposes ATC; never invent ATC findings.
+- **Follow the tool-routing table.** Official `abap-adt` ATC first, `arc-1` `SAPDiagnose` as fallback, pasted output last. Never invent ATC findings.
+- **Name the server in the report.** The reader needs to know whether the counts came from `abap-adt` or `arc-1` to reproduce them.
 - **Always group by category.** A flat list of 200 findings is unactionable.
 - **Always cite the ATC check name.** "Fix this" is not a remediation.
 - **Never apply a fix that changes semantics without asking.** EXPORTING→RETURNING is borderline — confirm.

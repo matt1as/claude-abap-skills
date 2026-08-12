@@ -6,11 +6,23 @@ license: Apache-2.0
 
 # abap-cloud-rap:clean-core-check
 
-Check an ABAP object or package for clean core compliance. Pulls the source via the SAP ABAP MCP Server and produces a categorised compliance report with concrete remediation steps.
+Check an ABAP object or package for clean core compliance. Pulls the source from the connected system and produces a categorised compliance report with concrete remediation steps.
 
 ## What this command does
 
-You are auditing one or more ABAP objects for compliance with the **clean core** principles enforced by ABAP Cloud development model. The rules in `../CLAUDE.md` define what is allowed; this command finds what is not. Output is a structured report — **read-only**, no writes back via MCP.
+You are auditing one or more ABAP objects for compliance with the **clean core** principles enforced by ABAP Cloud development model. The rules in `../CLAUDE.md` define what is allowed; this command finds what is not. Output is a structured report — **read-only**, no writes back.
+
+**Tool routing.** Read the `## Tooling` section in `../CLAUDE.md` before the first tool call. This skill is read-heavy, so most of its work lands on `arc-1`:
+
+| Step | Primary | Fallback |
+|---|---|---|
+| List the objects in scope | `arc-1` `SAPRead type=DEVC` (package) or `SAPSearch` | ask the user for the object list |
+| Read each object's source | `arc-1` `SAPRead` | ask the user to paste it |
+| Decide whether a consumed SAP API is released | `arc-1` `SAPRead type=API_STATE` — the authoritative C0–C4 contract state | ATC evidence below, else flag as *unverified* |
+| Corroborate with tool findings | `abap-adt` `abap_atc_run` + `abap_atc_get_result`, variant `ABAP_CLOUD_DEVELOPMENT_DEFAULT` | `arc-1` `SAPDiagnose action="atc"` |
+| Trace what a custom CDS view sits on | `arc-1` `SAPContext action="deps"` / `action="impact"` | read the source and follow `select from` by hand |
+
+`SAPRead type=API_STATE` replaces guesswork: **never assert that an SAP object is or is not released from memory** — check it, or mark the finding *unverified* and say so.
 
 ## Inputs
 
@@ -48,7 +60,7 @@ For each object in scope, look for the following. Each maps to a rule in `CLAUDE
 
 ## Procedure
 
-1. **Get the source.** The official `SAPSE.adt-vscode` 1.0 MCP does **not** expose object-source reads, so ask the user to paste the source inline (from ADT in VS Code) or attach a community MCP that exposes reads. Do not paraphrase or imagine source code.
+1. **Get the source.** Resolve the scope and read every object per the tool-routing table above. The official `abap-adt` server has no source-read tool, so this step runs on `arc-1` `SAPRead`; if `arc-1` is not connected, ask the user to paste the source from ADT. Do not paraphrase or imagine source code.
 2. **For each object, walk the hard checks.** Record every hit with: object, line/element, check name, root-cause rule, and a concrete remediation.
 3. **Then walk the soft checks** for objects targeting S/4HANA on-prem. Skip soft checks if the target is BTP — every soft finding is hard there.
 4. **For every finding, propose a concrete fix.** Examples:
@@ -106,8 +118,9 @@ Soft warnings: <N>
 
 ## Hard rules for this command
 
-- **Read-only.** No writes back via MCP. Ever.
+- **Read-only.** No writes back. Ever. Only read/diagnose tools from either server.
 - **Always state the target system.** Hard vs soft violation depends on it.
+- **Verify release state, never recall it.** A `released-apis-only` finding must cite `SAPRead type=API_STATE` output or an ATC finding. Otherwise mark it *unverified*.
 - **Always cite the check name and the source rule.** Never present a finding without both.
 - **Always show a concrete remediation.** A finding without a fix is not useful.
 - **For field-name migrations (e.g. `vbak.vbeln → I_SalesOrder.SalesOrder`), list every renamed field used in the surrounding code** — not just the table swap. Half a migration is worse than none.

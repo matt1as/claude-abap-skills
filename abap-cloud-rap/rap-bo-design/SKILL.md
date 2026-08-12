@@ -14,6 +14,19 @@ You are designing a complete RAP business object from a short spec, then creatin
 
 The "hand-crafted skeleton" path is a **fallback** for cases the generators do not fit.
 
+**Tool routing.** Read the `## Tooling` section in `../CLAUDE.md` before the first tool call. This skill is write-heavy, so the official server owns nearly all of it:
+
+| Step | Primary | Fallback |
+|---|---|---|
+| Generate a full RAP stack in one call | `abap-adt` `abap_generators-*` | none — no other server has the generators |
+| Create individual objects, activate, transports | `abap-adt` `abap_creation-*`, `abap_activate_objects`, `abap_transport-*` | `arc-1` `SAPWrite` + `SAPActivate` when write scope is enabled (`SAPManage action="create_package"` for the package; syntax-check each artifact with `SAPDiagnose action="syntax"` before writing) |
+| Confirm the target package exists / inspect it | `arc-1` `SAPRead type=DEVC` | proceed and let creation fail loudly |
+| **Read back the generated source for the post-generation review** | `arc-1` `SAPRead` (`type=DDLS` / `BDEF` / `SRVD` / `CLAS`) | inspect the generation response only, and mark every review row *not verified* |
+| Verify the generated stack activates cleanly | `abap-adt` `abap_activate_objects` result | `arc-1` `SAPDiagnose action="syntax"` |
+| Service binding / OData check | `abap-adt` `abap_business_services-fetch_service_information` | `arc-1` `SAPRead type=SRVB` |
+
+The post-generation review below is only meaningful when you can **read the generated source**. Without `arc-1` (or another read path), you are reviewing a response payload, not code — say so instead of ticking boxes.
+
 ## Inputs to collect
 
 Before doing anything, confirm or ask for each of the following. If anything is ambiguous, ask — do not silently pick a default. Bundle the questions in one short turn rather than multi-turn interrogation.
@@ -77,7 +90,7 @@ If the package is not `$TMP`, call `mcp__abap-adt__abap_transport-get` for the p
 3. Call `mcp__abap-adt__abap_activate_objects` with those URIs.
 4. Run the **post-generation review** below.
 
-**Naming caveat — names are not deterministic from the spec.** The generator inserts auto-namespace fragments that are not present in the input spec. Observed pattern: with `prefix: "Z"` and `projectName: "Flight"`, the consumption entity surfaced as `ZC_01FLIGHT` (note the `_01`), the service binding as `ZUI_FLIGHT_O4`. Do not predict names from the spec — use the response. If the response was lost (e.g. client-side timeout), recover by calling `mcp__abap-adt__abap_business_services-fetch_services` with the most likely service binding name (`Z<prefix>UI_<PROJECTNAME>_O4` for V4 UI services); a successful response confirms generation succeeded and surfaces the entity-set names.
+**Naming caveat — names are not deterministic from the spec.** The generator inserts auto-namespace fragments that are not present in the input spec. Observed pattern: with `prefix: "Z"` and `projectName: "Flight"`, the consumption entity surfaced as `ZC_01FLIGHT` (note the `_01`), the service binding as `ZUI_FLIGHT_O4`. Do not predict names from the spec — use the response. If the response was lost (e.g. client-side timeout), recover in this order: (1) `arc-1` `SAPRead type=DEVC` on the target package — it lists everything the generator actually created, with real names and URIs; (2) `arc-1` `SAPSearch` for the naming pattern; (3) `mcp__abap-adt__abap_business_services-fetch_services` with the most likely service binding name (`Z<prefix>UI_<PROJECTNAME>_O4` for V4 UI services), where a successful response confirms generation succeeded and surfaces the entity-set names.
 
 ### Step 5 — fallback (hand-crafted skeletons)
 
@@ -88,11 +101,13 @@ Only when no generator fits. Emit:
 - BDEF — `managed implementation in class zbp_<root> unique; strict ( 2 ); with draft;` if drafts
 - Behavior pool class — one per entity, `FINAL`, `PRIVATE`-constructor, local handler classes for validations / determinations / actions
 
-Each is then created via `mcp__abap-adt__abap_creation-create_object` after `abap_creation-run_validation`.
+Each is then created via `mcp__abap-adt__abap_creation-create_object` after `abap_creation-run_validation`. If the official server is unavailable and `arc-1` `SAPWrite` is enabled, write them there instead — writing the stack in dependency order, then `SAPActivate`, then confirm `SAPRead type=INACTIVE_OBJECTS` is clear. **Do not treat a per-artifact syntax check as a gate here**: writing a RAP stack means intermediate states that legitimately do not compile (a BDEF before its behavior pool, a projection before its interface view), which is exactly why `arc-1`'s server-side pre-write check is advisory. Activation is the gate. A hand-crafted stack left half-activated is worse than no stack.
 
 ## Post-generation review
 
 Apply the rules from `CLAUDE.md` to whatever the generator produced. The generator emits a conformant skeleton, but the rules are stricter than the defaults.
+
+**Read the generated source first** — `arc-1` `SAPRead` on the BDEF, the interface and projection DDLS, and the behavior pool class. Every check below is a claim about source you have actually seen. If you could not read it, mark the row *not verified* rather than ✓.
 
 Check, in order:
 

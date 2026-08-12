@@ -43,15 +43,13 @@ The 15-rule CLAUDE.md (~26 KB) is **not** always-on — each skill reads it expl
 
 ## MCP capability note
 
-This plugin assumes the **official SAP ABAP MCP Server** (in `SAPSE.adt-vscode`) for system access — that MCP is creation-focused, which is exactly what `rap-bo-design` needs to drive the generators end-to-end. But the official MCP **does not** expose:
+These skills route **per capability**, not per server. The full routing table lives in this plugin's `CLAUDE.md` under `## Tooling`, and each SKILL.md repeats the slice it needs. The short version:
 
-- Object source reads (affects `clean-core-check` — paste-only today)
-- Repository search
-- ATC results (affects `atc-remediation` — paste-only today)
+- **Official `SAPSE.adt-vscode` MCP** — everything that changes the system (`abap_creation-*`, `abap_generators-*`, `abap_activate_objects`, `abap_transport-*`), plus **ATC** (`abap_atc_run` / `abap_atc_get_result`) and its quick-fix tools. This is what `rap-bo-design` drives end-to-end.
+- **A read-capable MCP such as [ARC-1](https://github.com/arc-mcp/arc-1)** — object source reads, repository search, package listing, dependency/impact analysis, API release state (`SAPRead type=API_STATE`), ATC variant discovery. The official server exposes none of these, so `clean-core-check` and the post-generation review in `rap-bo-design` depend on it for live (rather than pasted) input. It also backstops ATC via `SAPDiagnose action="atc"` when the official server's session has expired, and — where its write scope is enabled — backstops object creation and activation too. The RAP **generators** have no fallback: only the official server ships them.
+- **Neither connected** — every skill still runs on pasted source and pasted ATC output. None of them will fabricate findings.
 
-See the top-level [README — Known limitations](../README.md#known-limitations-of-the-official-adt-mcp) and the per-skill MCP caveats inside each SKILL.md.
-
-The official MCP is tagged `"experimental"` and its capability set is expected to grow. Once source reads and an ATC tool land, `clean-core-check` and `atc-remediation` move from paste-only to live MCP calls without any change to the skill contracts.
+See the top-level [README — Tool routing](../README.md#tool-routing--official-mcp-first-arc-1-as-fallback).
 
 ### `MCP_TIMEOUT`
 

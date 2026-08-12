@@ -39,9 +39,13 @@ The 15-rule CLAUDE.md (~13 KB) is **not** always-on — each skill reads it expl
 
 ## MCP capability note
 
-These skills work best with an MCP that exposes ABAP object-source reads. The official `SAPSE.adt-vscode` 1.0 MCP does not — only creation, generation, activation, and unit-test tools. To use these skills today, paste the source inline (from ADT in VS Code) or attach a community MCP that exposes reads (e.g. [`mario-andreschak/mcp-abap-adt`](https://github.com/mario-andreschak/mcp-abap-adt)). See the top-level [README — Known limitations](../README.md#known-limitations-of-the-official-adt-mcp).
+These skills route **per capability**, not per server. The routing table lives in this plugin's `CLAUDE.md` under `## Tooling`; the short version:
 
-The official MCP is tagged `"experimental"` and its capability set is expected to grow. Once source reads land, these skills pick them up without any change — treat paste-only as a transitional workflow, not a permanent one.
+- **Reading source and searching the repository** → a read-capable MCP such as [ARC-1](https://github.com/arc-mcp/arc-1) (`SAPRead`, `SAPSearch`, `SAPNavigate`). The official `SAPSE.adt-vscode` MCP exposes neither.
+- **Writing back, activating, running ABAP Unit, running ATC** → the official `SAPSE.adt-vscode` MCP, falling back to ARC-1 where its write scope is enabled.
+- **Neither connected** → paste the source inline from ADT. Both skills still work; `refactor` then hands you the diff instead of writing it.
+
+See the top-level [README — Tool routing](../README.md#tool-routing--official-mcp-first-arc-1-as-fallback).
 
 ## Files in this plugin
 

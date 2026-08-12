@@ -8,6 +8,34 @@ When generating or reviewing ABAP, apply every rule below. When two rules appear
 
 ---
 
+## Tooling — official SAP ADT MCP first, ARC-1 as fallback
+
+Two MCP servers may be connected at the same time, and the split between them is deliberate:
+
+- **`abap-adt`** — the official SAP server shipped in `SAPSE.adt-vscode`. **Authoritative for anything that changes the system**, and for ATC. Its tools take a `destination` parameter; list them with `mcp__abap-adt__abap_list_destinations`.
+- **`arc-1`** — community server. **Authoritative for reading and searching**, which the official server does not offer at all. Bound to a single system — no destination selector. It can also write and activate when the operator has enabled write scope (`SAP_ALLOW_WRITES`), making it a genuine fallback for write-back too.
+
+**Selection rule: for each capability, call the primary tool. Fall back only when the primary is absent from the session or returns a hard error** (tool not found, "user was logged off", unauthorized). Say which server produced a result when it matters.
+
+**Detecting whether `arc-1` writes are enabled.** The gating is visible in the tool schema: when write scope is off, `SAPWrite` and `SAPActivate` are **not exposed at all**, and mutating actions are absent from the remaining tools' `action` enums (a read-only `SAPManage` has no `create_package`). Check what you actually have before promising a write-back. Note also that `SAP_ALLOWED_PACKAGES` (default `$TMP`) can refuse a write even when writes are enabled — that is a configuration limit to report, not something to retry around.
+
+| Capability | Primary | Fallback |
+|---|---|---|
+| Read object source | `arc-1` `SAPRead` (for a class, prefer `method="*"` then `method="NAME"`, or `grep=`) | ask the user to paste from ADT |
+| Search repository, list a package | `arc-1` `SAPSearch`, `SAPRead type=DEVC` | ask the user |
+| Callers / where-used before a signature change | `arc-1` `SAPNavigate action="references"`, `SAPContext` | ask the user |
+| Run ATC | `abap-adt` `abap_atc_run` + `abap_atc_get_result` | `arc-1` `SAPDiagnose action="atc"` |
+| Run ABAP Unit (regression proof after refactor) | `abap-adt` `abap_run_unit_tests` | `arc-1` `SAPDiagnose action="unittest"` |
+| Syntax-check refactored source before write-back | `arc-1` `SAPDiagnose action="syntax"` (pass `source` for a dry run — safe here, since a refactor touches one object with no pending dependencies) | write, then activate and read the error |
+| Write source back / activate | `abap-adt` (`abap_creation-*`, `abap_activate_objects`) | `arc-1` `SAPWrite` + `SAPActivate` when write scope is enabled — read back and activate after; otherwise hand the diff to the user to paste in ADT |
+| Local lint / pretty-print | `arc-1` `SAPLint` | none |
+
+**This table is an observation, not a contract.** It reflects `SAPSE.adt-vscode` **1.1.1** (verified 2026-08) and a contemporaneous `arc-1`. Both servers gain tools over time. If the live tool list disagrees with this table — a capability listed here as missing turns out to be present, or an action is gone — **trust the live list**, use the primary you actually have, and say that the table is out of date. Never skip a primary because this document says it lacks something.
+
+If **neither** server is connected, both skills still work on **pasted** source. Never invent source or findings.
+
+---
+
 ## RULE: use-problem-domain-names
 **Why**: Technical or abbreviated names (`lv_tab1`, `l_str`, `it_tab`) force every reader to reverse-engineer intent from usage, slowing reviews and hiding bugs in name/value mismatches.
 **Do**:
