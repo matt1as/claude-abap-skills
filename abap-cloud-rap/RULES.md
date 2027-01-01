@@ -640,7 +640,7 @@ define view entity ZI_SalesOrder
 ---
 
 ## RULE: every-behavior-class-has-abap-unit-with-cds-test-doubles
-**Why**: A RAP behavior implementation that has no test cannot be safely changed, and the framework will not catch logic errors in determinations and validations — only syntax errors. ABAP Unit tests must live in the same include as the implementation, must use the CDS test double framework to isolate from live data, and must never assume any specific row exists in the database.
+**Why**: A RAP behavior implementation that has no test cannot be safely changed, and the framework will not catch logic errors in determinations and validations — only syntax errors. ABAP Unit tests must live in the same include as the implementation, must use the CDS test double framework for the data they read and an SQL test double for the BO's persistence table, so nothing touches live data, and must never assume any specific row exists in the database.
 **Do**:
 ```abap
 " Local test class in the same include as the behavior pool
@@ -650,6 +650,7 @@ CLASS ltc_validate_customer DEFINITION FINAL FOR TESTING
 
   PRIVATE SECTION.
     CLASS-DATA cds_test_environment TYPE REF TO if_cds_test_environment.
+    CLASS-DATA sql_test_environment TYPE REF TO if_osql_test_environment.
     CLASS-METHODS class_setup.
     CLASS-METHODS class_teardown.
 
@@ -666,14 +667,19 @@ CLASS ltc_validate_customer IMPLEMENTATION.
     cds_test_environment = cl_cds_test_environment=>create(
       i_for_entity = 'ZI_SalesOrder'
       i_dependency_list = VALUE #( ( name = 'I_Customer' type = 'CDS_VIEW' ) ) ).
+    " the BO's persistence table is doubled too, so COMMIT ENTITIES never writes to the system
+    sql_test_environment = cl_osql_test_environment=>create(
+      i_dependency_list = VALUE #( ( 'ZSALESORDER' ) ) ).
   ENDMETHOD.
 
   METHOD class_teardown.
     cds_test_environment->destroy( ).
+    sql_test_environment->destroy( ).
   ENDMETHOD.
 
   METHOD setup.
     cds_test_environment->clear_doubles( ).
+    sql_test_environment->clear_doubles( ).
   ENDMETHOD.
 
   METHOD teardown.
@@ -681,7 +687,7 @@ CLASS ltc_validate_customer IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD reject_unknown_customer.
-    " given — no customers in the test double
+    " given — customer 1000 exists in the test double, 9999 does not
     cds_test_environment->insert_test_data( VALUE i_customer( ( customer = '1000' ) ) ).
 
     " when
@@ -695,9 +701,15 @@ CLASS ltc_validate_customer IMPLEMENTATION.
       FAILED   DATA(failed)
       REPORTED DATA(reported).
 
-    " then
-    cl_abap_unit_assert=>assert_not_initial( failed-salesorder ).
-    cl_abap_unit_assert=>assert_not_initial( reported-salesorder ).
+    " validations run in the save sequence: evaluate the COMMIT response, not the MODIFY response
+    COMMIT ENTITIES RESPONSE OF zr_salesorder
+      FAILED   DATA(commit_failed)
+      REPORTED DATA(commit_reported).
+
+    " then — the tested instance failed; only this validation can have rejected it
+    cl_abap_unit_assert=>assert_equals( exp = 1 act = lines( commit_failed-salesorder ) ).
+    cl_abap_unit_assert=>assert_equals( exp = '4711' act = commit_failed-salesorder[ 1 ]-salesorder ).
+    cl_abap_unit_assert=>assert_not_initial( commit_reported-salesorder ).
   ENDMETHOD.
 
   METHOD accept_known_customer.
@@ -713,7 +725,12 @@ CLASS ltc_validate_customer IMPLEMENTATION.
       FAILED   DATA(failed)
       REPORTED DATA(reported).
 
+    COMMIT ENTITIES RESPONSE OF zr_salesorder
+      FAILED   DATA(commit_failed)
+      REPORTED DATA(commit_reported).
+
     cl_abap_unit_assert=>assert_initial( failed ).
+    cl_abap_unit_assert=>assert_initial( commit_failed ).
   ENDMETHOD.
 
 ENDCLASS.
@@ -731,4 +748,4 @@ METHOD reject_unknown_customer.
   ...
 ENDMETHOD.
 ```
-**System scope**: Identical on BTP and S/4HANA on-prem. The CDS test double framework (`cl_cds_test_environment`) is available on both.
+**System scope**: Identical on BTP and S/4HANA on-prem. The CDS and SQL test double frameworks (`cl_cds_test_environment`, `cl_osql_test_environment`) are available on both.
