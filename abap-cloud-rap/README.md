@@ -1,6 +1,6 @@
 # `abap-cloud-rap` plugin
 
-ABAP Cloud / RAP rules and three skills for Claude Code. One of two plugins in the [claude-abap-skills](../README.md) repo (the other is [`clean-abap`](../clean-abap/README.md) — independent).
+ABAP Cloud / RAP rules and four skills for Claude Code. One of two plugins in the [claude-abap-skills](../README.md) repo (the other is [`clean-abap`](../clean-abap/README.md) — independent).
 
 ```bash
 claude plugin install abap-cloud-rap@claude-abap-skills
@@ -18,6 +18,7 @@ Independent from the [`clean-abap`](../clean-abap/README.md) plugin — install 
 | Skill | Invoke when |
 |-------|-------------|
 | **`/abap-cloud-rap:rap-bo-design`** | The user asks to design, scaffold, generate, or create a new RAP BO, OData service, or Fiori UI service. Prefers the official SAP ADT MCP's `x-ui-service` / `ui-service` / `webapi-service` generators (creates the persistent table, draft table, CDS layers, BDEFs, behavior pool, access control, service def/binding, metadata extension in one call); falls back to hand-crafted CDS/BDEF skeletons when no generator fits. |
+| **`/abap-cloud-rap:rap-bo-tests`** | The user asks for unit tests, ABAP Unit, or test doubles for a RAP BO, behavior pool, or validation. Reads the BDEF and emits a paste-only local test class using `cl_cds_test_environment`, with a positive and negative test per validation. |
 | **`/abap-cloud-rap:atc-remediation`** | The user asks to fix, remediate, address, or triage ATC findings on an object, package, or transport. Groups findings by category, proposes a concrete fix per finding, refuses pseudo-comment suppressions by default. |
 | **`/abap-cloud-rap:clean-core-check`** | The user asks to audit clean core compliance, ABAP Cloud compatibility, released-API usage, or extension-point usage. Read-only. Distinguishes hard violations (never allowed in either system) from soft warnings (transitional in S/4HANA on-prem, hard in BTP). |
 
@@ -63,6 +64,7 @@ abap-cloud-rap/
 ├── CLAUDE.md                      # 15-rule ABAP Cloud / RAP rule set
 ├── README.md                      # this file
 ├── rap-bo-design/SKILL.md         # /abap-cloud-rap:rap-bo-design
+├── rap-bo-tests/SKILL.md          # /abap-cloud-rap:rap-bo-tests
 ├── atc-remediation/SKILL.md       # /abap-cloud-rap:atc-remediation
 └── clean-core-check/SKILL.md      # /abap-cloud-rap:clean-core-check
 ```
