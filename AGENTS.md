@@ -89,7 +89,7 @@ abap-agent-skills/                           # repo root
     ├── .claude-plugin/plugin.json
     ├── RULES.md                             # RAP / ABAP Cloud overlay rule set: the single source
     └── skills/
-        ├── rap-bo-design/   rap-bo-tests/   cds-view-design/   atc-remediation/   clean-core-check/   bugfix/
+        ├── rap-bo-design/   rap-bo-tests/   cds-view-design/   atc-remediation/   clean-core-check/   bugfix/   ticket-check/
         └── (each: SKILL.md + generated references/RULES.md)
 ```
 
