@@ -58,7 +58,7 @@ These rules apply **only** when the workspace is hosted by ADT for VS Code (the 
 
 ## Code-quality rule sets
 
-This project relies on the [`claude-abap-skills`](https://github.com/<OWNER>/claude-abap-skills) plugins for detailed rules and slash commands:
+This project relies on the rule sets from [`claude-abap-skills`](https://github.com/matt1as/claude-abap-skills) (render them into your workspace with `scripts/build_portable.py`, or install the Claude Code plugins):
 
 - **Clean ABAP** — naming, declarations, expressions, method shape, error handling, class structure.
   - Rules: `clean-abap/CLAUDE.md` in the installed plugin.
