@@ -1,9 +1,9 @@
 # `abap-cloud-rap` plugin
 
-ABAP Cloud / RAP rules and four skills for Claude Code. One of two plugins in the [claude-abap-skills](../README.md) repo (the other is [`clean-abap`](../clean-abap/README.md) — independent).
+ABAP Cloud / RAP rules and four skills for AI coding agents (Agent Skills / Agent Plugins format; also installs as a Claude Code plugin). One of two plugins in the [abap-agent-skills](../README.md) repo (the other is [`clean-abap`](../clean-abap/README.md) — independent).
 
 ```bash
-claude plugin install abap-cloud-rap@claude-abap-skills
+claude plugin install abap-cloud-rap@abap-agent-skills
 ```
 
 Independent from the [`clean-abap`](../clean-abap/README.md) plugin — install both for full coverage, but neither loads the other at runtime.
@@ -12,7 +12,7 @@ Independent from the [`clean-abap`](../clean-abap/README.md) plugin — install 
 
 ## What this plugin gives you
 
-- **15 ABAP Cloud / RAP rules** in [`CLAUDE.md`](CLAUDE.md), covering clean core (released APIs, no SAP-owned table reads, ABAP Cloud language scope, no SAP-standard modification), RAP behavior design (managed vs unmanaged, semantic key, draft handling, determinations/validations/side effects, action design, feature control), CDS layering (interface → projection → consumption, required annotations, no business logic in projections, composition vs association), and testing (ABAP Unit with CDS test doubles). Each rule has concrete CDS/BDEF/ABAP examples and the related ATC checks. Where BTP and S/4HANA on-prem differ, the rule calls it out.
+- **15 ABAP Cloud / RAP rules** in [`RULES.md`](RULES.md), covering clean core (released APIs, no SAP-owned table reads, ABAP Cloud language scope, no SAP-standard modification), RAP behavior design (managed vs unmanaged, semantic key, draft handling, determinations/validations/side effects, action design, feature control), CDS layering (interface → projection → consumption, required annotations, no business logic in projections, composition vs association), and testing (ABAP Unit with CDS test doubles). Each rule has concrete CDS/BDEF/ABAP examples and the related ATC checks. Where BTP and S/4HANA on-prem differ, the rule calls it out.
 - **Three skills** invokable in any Claude Code session once installed:
 
 | Skill | Invoke when |
@@ -40,11 +40,11 @@ Run `claude plugin details abap-cloud-rap` to see live numbers. As of v0.2.2:
 | `/abap-cloud-rap:atc-remediation` on-invoke | ~1.5k tok |
 | `/abap-cloud-rap:clean-core-check` on-invoke | ~1.6k tok |
 
-The 15-rule CLAUDE.md (~26 KB) is **not** always-on — each skill reads it explicitly when invoked.
+The 15-rule RULES.md (~26 KB) is **not** always-on — each skill reads it explicitly when invoked.
 
 ## MCP capability note
 
-These skills route **per capability**, not per server. The full routing table lives in this plugin's `CLAUDE.md` under `## Tooling`, and each SKILL.md repeats the slice it needs. The short version:
+These skills route **per capability**, not per server. The full routing table lives in this plugin's `RULES.md` under `## Tooling`, and each SKILL.md repeats the slice it needs. The short version:
 
 - **[ARC-1](https://github.com/arc-mcp/arc-1)** (primary) — object source reads, repository search, package listing, dependency/impact analysis, API release state (`SAPRead type=API_STATE`), syntax check, ABAP Unit, ATC and quick fixes (`SAPDiagnose`), and — where its write scope is enabled — object creation, activation, the RAP service generator (`SAPWrite action="generate"`), service-binding publish and transports. This is what `rap-bo-design` drives end-to-end, and what `clean-core-check` needs for live (rather than pasted) input.
 - **Official `SAPSE.adt-vscode` MCP** (optional supplement) — `abap_creation-*`, `abap_generators-*` (including `x-ui-service`, which also creates the table), `abap_activate_objects`, `abap_transport-*`, ATC (`abap_atc_run` / `abap_atc_get_result`) and quick-fix tools. Use it when ARC-1 is read-only or lacks a capability. It has no source-read or search tool.
@@ -60,13 +60,11 @@ The RAP generators routinely take 60–180 s for a multi-entity BO; Claude Code'
 
 ```
 abap-cloud-rap/
-├── .claude-plugin/plugin.json     # manifest (name, version, license)
-├── CLAUDE.md                      # 15-rule ABAP Cloud / RAP rule set
+├── plugin.json                    # Agent Plugins manifest
+├── .claude-plugin/plugin.json     # Claude Code manifest
+├── RULES.md                       # rule set (single source of truth)
 ├── README.md                      # this file
-├── rap-bo-design/SKILL.md         # /abap-cloud-rap:rap-bo-design
-├── rap-bo-tests/SKILL.md          # /abap-cloud-rap:rap-bo-tests
-├── atc-remediation/SKILL.md       # /abap-cloud-rap:atc-remediation
-└── clean-core-check/SKILL.md      # /abap-cloud-rap:clean-core-check
+└── skills/<skill>/                # SKILL.md + generated references/RULES.md
 ```
 
 ## License

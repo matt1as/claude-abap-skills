@@ -10,13 +10,13 @@ Generate a local ABAP Unit test class for a RAP business object, derived from it
 
 ## What this command does
 
-`rap-bo-design` generates a full RAP stack but never emits tests, and the rule `every-behavior-class-has-abap-unit-with-cds-test-doubles` in `../CLAUDE.md` requires them. This command closes that gap: it reads a BDEF and produces a **test class skeleton** the user pastes into the behavior pool's local test include (`CCAU`).
+`rap-bo-design` generates a full RAP stack but never emits tests, and the rule `every-behavior-class-has-abap-unit-with-cds-test-doubles` in `references/RULES.md` requires them. This command closes that gap: it reads a BDEF and produces a **test class skeleton** the user pastes into the behavior pool's local test include (`CCAU`).
 
 **Output is paste-only.** Do not write the test class back to the system: modifying the test include of an existing behavior pool is not something every server supports, and a generated skeleton always needs a human pass on test data first.
 
-Read `../CLAUDE.md` before generating anything, in particular `every-behavior-class-has-abap-unit-with-cds-test-doubles` and the rules on released APIs. Test doubles must only be created for entities the BO actually depends on.
+Read `references/RULES.md` before generating anything, in particular `every-behavior-class-has-abap-unit-with-cds-test-doubles` and the rules on released APIs. Test doubles must only be created for entities the BO actually depends on.
 
-**Tool routing.** Read the `## Tooling` section in `../CLAUDE.md` first. This skill is read-only except for an optional test run:
+**Tool routing.** Read the `## Tooling` section in `references/RULES.md` first. This skill is read-only except for an optional test run:
 
 | Step | Primary | Fallback |
 |---|---|---|

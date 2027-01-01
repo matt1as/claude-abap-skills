@@ -1,11 +1,11 @@
-# claude-abap-skills
+# abap-agent-skills
 
 This repository contains **two independent rule-set packages (each shipped as a Claude Code plugin, and renderable for any other AI coding agent)** for modern ABAP development. It does not contain any MCP server code — it contains the rules, prompt templates, and slash commands that turn raw model output into **production-quality modern ABAP**.
 
 > The official SAP ABAP MCP Server (`SAPSE.adt-vscode`) gives your AI coding agent **hands and eyes** into the system.
 > This library gives it the **brain**: how to write good code, not just what to access.
 
-This file describes the library for anyone working **on** it. End users install the plugins via `claude plugin marketplace add` — see `README.md`.
+This file describes the library for anyone working **on** it. End users install the plugins in their AI coding agent (Claude Code, VS Code/Copilot, Cursor, Codex, …) or render rule files with `scripts/build_portable.py` — see `README.md`.
 
 ---
 
@@ -53,10 +53,10 @@ All system access goes through MCP servers. This library never implements its ow
 
 **Capability claims here are dated, the routing rule is not.** The table reflects ARC-1's published tool reference and `SAPSE.adt-vscode` **1.1.1** (verified 2026-08). Skills decide by asking *"is this tool and action present in this session"*, never by version number, so a server that grows a capability is picked up automatically. When the live tool list and this document disagree, the live list wins and the document is stale.
 
-The authoritative routing table lives in **each plugin's `CLAUDE.md`**, because skills read their own plugin's rule file at runtime and cannot reach this one. Keep the two copies consistent when either changes:
+The authoritative routing table lives in **each plugin's `RULES.md`**, because skills read their own plugin's rule file at runtime and cannot reach this one. Keep the two copies consistent when either changes:
 
-- `clean-abap/CLAUDE.md` → `## Tooling` (read/search/lint/unit-test slice)
-- `abap-cloud-rap/CLAUDE.md` → `## Tooling` (full table, incl. RAP generation, quick fixes, API release state)
+- `clean-abap/RULES.md` → `## Tooling` (read/search/lint/unit-test slice)
+- `abap-cloud-rap/RULES.md` → `## Tooling` (full table, incl. RAP generation, quick fixes, API release state)
 
 Headline routes (all `arc-1` first): source reads → `SAPRead`; search → `SAPSearch` / `SAPRead type=DEVC`; ATC → `SAPDiagnose action="atc"` (fallback `abap-adt` `abap_atc_run` + `abap_atc_get_result`); ABAP Unit → `SAPDiagnose action="unittest"`; RAP generation → `SAPWrite action="generate"` (fallback `abap-adt` `abap_generators-*`); write/activate/publish → `SAPWrite` / `SAPActivate`; transports → `SAPTransport`; API release contract (C0–C4) → read `SAPRead type=API_STATE`, set `SAPManage action="set_api_state"`.
 
@@ -67,37 +67,39 @@ For setup instructions, see `docs/mcp-setup.md`.
 ## Repository layout
 
 ```
-claude-abap-skills/                          # repo root
+abap-agent-skills/                           # repo root
 ├── .claude-plugin/
-│   └── marketplace.json                     # manifest listing both plugins
+│   └── marketplace.json                     # Claude Code marketplace listing both plugins
 ├── AGENTS.md                                # this file (CLAUDE.md imports it)
-├── scripts/build_portable.py                # renders rules/skills for Copilot, Cursor, AGENTS.md readers
+├── scripts/
+│   ├── sync_skills.py                       # copies RULES.md into each skill's references/; validates against the specs
+│   └── build_portable.py                    # renders rules/skills for Copilot, Cursor, AGENTS.md readers
 ├── templates/AGENTS.md                      # workspace bootstrap for ABAP projects
-├── README.md                                # install instructions
-├── LICENSE                                  # Apache 2.0
-├── CONTRIBUTING.md
-├── docs/mcp-setup.md
-├── clean-abap/                              # Plugin 1
-│   ├── .claude-plugin/plugin.json
-│   ├── CLAUDE.md                            # universal Clean ABAP rule set
-│   ├── review/SKILL.md                      # /clean-abap:review
-│   └── refactor/SKILL.md                    # /clean-abap:refactor
+├── README.md  LICENSE  CONTRIBUTING.md
+├── docs/
+├── clean-abap/                              # Plugin 1 (Agent Plugins + Claude Code)
+│   ├── plugin.json                          # Agent Plugins manifest (agent-plugins.org)
+│   ├── .claude-plugin/plugin.json           # Claude Code manifest
+│   ├── RULES.md                             # universal Clean ABAP rule set: the single source
+│   └── skills/
+│       ├── review/{SKILL.md, references/RULES.md}     # references/RULES.md is generated
+│       └── refactor/{SKILL.md, references/RULES.md}
 └── abap-cloud-rap/                          # Plugin 2
+    ├── plugin.json
     ├── .claude-plugin/plugin.json
-    ├── CLAUDE.md                            # RAP / ABAP Cloud overlay rule set
-    ├── rap-bo-design/SKILL.md               # /abap-cloud-rap:rap-bo-design
-    ├── atc-remediation/SKILL.md             # /abap-cloud-rap:atc-remediation
-    └── clean-core-check/SKILL.md            # /abap-cloud-rap:clean-core-check
+    ├── RULES.md                             # RAP / ABAP Cloud overlay rule set: the single source
+    └── skills/
+        ├── rap-bo-design/   rap-bo-tests/   atc-remediation/   clean-core-check/
+        └── (each: SKILL.md + generated references/RULES.md)
 ```
 
 ### How rules reach a skill at runtime
 
-Each plugin's `CLAUDE.md` holds the **rule set**. It is **not** auto-loaded by Claude Code (the validator warns about this — by design). The file is named `CLAUDE.md` only because the Claude Code plugin format expects that name; its content is agent-neutral, and `scripts/build_portable.py` renders it for Copilot, Cursor and `AGENTS.md` readers. Each `SKILL.md` is responsible for explicitly reading the rule files it needs:
+The layout follows two open standards: [Agent Skills](https://agentskills.io/specification) (`SKILL.md` with `name`/`description` frontmatter, supporting files under the skill folder) and [Agent Plugins](https://agent-plugins.org/specification) (`plugin.json` + `skills/`). Each plugin keeps its rules in one source file, `RULES.md`. Because a skill must be self-contained, `scripts/sync_skills.py` writes a generated copy to every skill's `references/RULES.md`, and each `SKILL.md` reads that file explicitly on invocation. **Edit `RULES.md`, never the copies; run `python3 scripts/sync_skills.py` before committing** (`--check` verifies the copies and validates frontmatter and manifests, and exits non-zero on problems).
 
-- `clean-abap` skills read `../CLAUDE.md` (their own plugin's rules)
-- `abap-cloud-rap` skills read `../CLAUDE.md` (their own plugin's rules)
+The two plugins are **independent**: neither reads the other's rules, so each installs on its own. If a contributor wants a Cloud/RAP skill to also surface Clean ABAP findings, embed the relevant rule inline in `abap-cloud-rap/RULES.md`.
 
-The two plugins are **independent** — neither reads the other's `CLAUDE.md` at runtime. This is intentional: when plugins are installed via Claude Code's plugin system, each lives in its own versioned subdirectory (e.g. `~/.claude/plugins/cache/claude-abap-skills/clean-abap/0.2.2/`), so cross-plugin relative paths cannot reliably resolve. If a contributor wants a Cloud/RAP skill to also surface Clean ABAP findings, embed the relevant rule inline in `abap-cloud-rap/CLAUDE.md` — do not reach for `../../clean-abap/CLAUDE.md`.
+Always-on rules for tools that do not load skills (Copilot instructions, Cursor rules, AGENTS.md) are rendered from the same files by `scripts/build_portable.py`.
 
 ---
 

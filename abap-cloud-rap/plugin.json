@@ -1,0 +1,20 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.1.0/plugin.schema.json",
+  "name": "abap-cloud-rap",
+  "version": "0.4.0",
+  "description": "ABAP Cloud / RAP overlay: clean core enforcement, RAP behavior design, CDS layering, ATC remediation. Four skills — /abap-cloud-rap:rap-bo-design, :rap-bo-tests, :atc-remediation, :clean-core-check — each reading its bundled rule set on invocation. Self-contained; install the clean-abap plugin separately if you want the universal Clean ABAP rules and skills as well (no cross-plugin loading at runtime). Targets BTP ABAP Environment and S/4HANA on-prem in the ABAP Cloud development model.",
+  "author": {
+    "name": "Mattias Johansson",
+    "url": "https://github.com/matt1as"
+  },
+  "homepage": "https://github.com/matt1as/abap-agent-skills/tree/main/abap-cloud-rap",
+  "repository": "https://github.com/matt1as/abap-agent-skills",
+  "license": "Apache-2.0",
+  "keywords": [
+    "abap",
+    "sap",
+    "rap",
+    "clean-core",
+    "agent-skills"
+  ]
+}

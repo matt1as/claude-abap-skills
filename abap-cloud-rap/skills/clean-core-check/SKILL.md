@@ -10,9 +10,9 @@ Check an ABAP object or package for clean core compliance. Pulls the source from
 
 ## What this command does
 
-You are auditing one or more ABAP objects for compliance with the **clean core** principles enforced by ABAP Cloud development model. The rules in `../CLAUDE.md` define what is allowed; this command finds what is not. Output is a structured report — **read-only**, no writes back.
+You are auditing one or more ABAP objects for compliance with the **clean core** principles enforced by ABAP Cloud development model. The rules in `references/RULES.md` define what is allowed; this command finds what is not. Output is a structured report — **read-only**, no writes back.
 
-**Tool routing.** Read the `## Tooling` section in `../CLAUDE.md` before the first tool call. This skill is read-heavy, so all of its work lands on ARC-1 (tool names without a prefix below):
+**Tool routing.** Read the `## Tooling` section in `references/RULES.md` before the first tool call. This skill is read-heavy, so all of its work lands on ARC-1 (tool names without a prefix below):
 
 | Step | Primary | Fallback |
 |---|---|---|
@@ -34,7 +34,7 @@ If not provided, ask. Defaults to the narrowest scope.
 
 ## What to check
 
-For each object in scope, look for the following. Each maps to a rule in `CLAUDE.md`.
+For each object in scope, look for the following. Each maps to a rule in `references/RULES.md`.
 
 ### Hard violations — never allowed in either BTP or S/4HANA on-prem Cloud development
 
@@ -87,7 +87,7 @@ Soft warnings: <N>
 #### HV-001 — <one-line violation>
 - **Where:** <file> line <N>
 - **Check:** <check name from the hard table above>
-- **Rule:** <rule-name from CLAUDE.md>
+- **Rule:** <rule-name from references/RULES.md>
 - **Found:**
 ` ` `abap
 <offending code>
@@ -125,4 +125,4 @@ Soft warnings: <N>
 - **Always show a concrete remediation.** A finding without a fix is not useful.
 - **For field-name migrations (e.g. `vbak.vbeln → I_SalesOrder.SalesOrder`), list every renamed field used in the surrounding code** — not just the table swap. Half a migration is worse than none.
 - **Pseudo-comment suppression is not a remediation.** If the user wants to ignore a finding, they should justify it through `/abap-cloud-rap:atc-remediation`, not here.
-- **Do not include findings that have no rule in `CLAUDE.md`.** This is a compliance check against the library, not a free-form code review.
+- **Do not include findings that have no rule in `references/RULES.md`.** This is a compliance check against the library, not a free-form code review.
