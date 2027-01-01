@@ -226,7 +226,7 @@ Contributions are very welcome. The bar is **high quality, opinionated, enforced
 
 ## License
 
-Apache 2.0 — see `LICENSE`.
+Apache 2.0 — see `LICENSE`. The Clean ABAP rules in `clean-abap/RULES.md` are adapted from the [SAP Clean ABAP styleguide](https://github.com/SAP/styleguides) (© SAP SE, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)) and changed; see the attribution in that file.
 
 ## Author
 

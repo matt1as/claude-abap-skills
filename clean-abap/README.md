@@ -61,3 +61,5 @@ clean-abap/
 ## License
 
 Apache 2.0 — see [`../LICENSE`](../LICENSE).
+
+The rules in `RULES.md` are adapted from the [SAP Clean ABAP styleguide](https://github.com/SAP/styleguides) (© SAP SE, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)); they were condensed, reworded and extended. That material stays under CC BY 3.0.
