@@ -39,9 +39,9 @@ def split_frontmatter(text):
 def load():
     rules, skills = {}, []
     for p in PLUGINS:
-        rules[p] = (ROOT / p / "CLAUDE.md").read_text()
+        rules[p] = (ROOT / p / "CLAUDE.md").read_text(encoding="utf-8")
         for f in sorted((ROOT / p).glob("*/SKILL.md")):
-            meta, body = split_frontmatter(f.read_text())
+            meta, body = split_frontmatter(f.read_text(encoding="utf-8"))
             skills.append({"plugin": p, "name": f.parent.name, "meta": meta, "body": body})
     return rules, skills
 
@@ -54,6 +54,13 @@ def pname(skill):
 def retarget(text, rule_path, target):
     """Point a skill's text at the generated layout: rule-file path and command names."""
     text = text.replace(" (relative to this skill's directory)", "")
+    if target != "claude":
+        # Claude-Code-specific timeout advice -> client-neutral, keeping MCP_TIMEOUT as an example
+        text = text.replace("Claude Code's default MCP tool timeout (~30 s)", "Many MCP clients' default tool timeout (~30 s)")
+        text = text.replace("ask the user to launch Claude Code with `MCP_TIMEOUT=600000` (10 min)",
+                            "ask the user to raise their MCP client's tool timeout to ~10 min (Claude Code: launch with `MCP_TIMEOUT=600000`)")
+        text = text.replace("**Set `MCP_TIMEOUT=600000` (10 min) before launching Claude Code**",
+                            "**Raise the MCP client's tool timeout to ~10 min** (Claude Code: `MCP_TIMEOUT=600000`)")
     text = re.sub(r"(?:\.\./)?CLAUDE\.md", rule_path, text)
 
     def cmd(m):
@@ -63,7 +70,7 @@ def retarget(text, rule_path, target):
 
 
 def base_template(section):
-    t = TEMPLATE.read_text()
+    t = TEMPLATE.read_text(encoding="utf-8")
     return re.sub(r"## Code-quality rule sets.*?\n---\n", lambda _: section + "\n\n---\n", t, flags=re.S)
 
 
@@ -83,7 +90,7 @@ class Writer:
         for rel, content in self.files.items():
             path = self.out / rel
             path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text(content)
+            path.write_text(content, encoding="utf-8")
             print("wrote", path)
 
 
