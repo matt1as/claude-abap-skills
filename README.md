@@ -67,7 +67,7 @@ PRs adding content for unsupported scopes will be closed — see `CONTRIBUTING.m
 3. A target system: BTP ABAP Environment or S/4HANA on-prem in Cloud development model
 4. *Optional* — the **official SAP ABAP MCP Server** from the [`SAPSE.adt-vscode`](https://marketplace.visualstudio.com/items?itemName=SAPSE.adt-vscode) extension (enable with `adt.mcpServer.enabled: true`). Use it as the write path when ARC-1 is read-only, for its RAP generators, or to work against several systems. It cannot read existing objects or search the repository.
 
-See `docs/mcp-setup.md` for connection details.
+Install ARC-1 from its own README; see `docs/mcp-setup.md` for how the skills use it and for the official server's setup walkthrough.
 
 ---
 
