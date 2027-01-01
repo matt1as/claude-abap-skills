@@ -31,13 +31,14 @@ Universal Clean ABAP rules plus two skills (the rules in `RULES.md` are read by 
 - **`/clean-abap:refactor`** — refactor to Clean ABAP style in deterministic passes, behavior-preserving, asks before writing back
 
 ### `abap-cloud-rap`
-ABAP Cloud / RAP rules plus six skills (rules read on invocation, as above):
+ABAP Cloud / RAP rules plus seven skills (rules read on invocation, as above):
 
 - **`/abap-cloud-rap:rap-bo-design`** — design a complete RAP business object end-to-end; drives the SAP ADT MCP `x-ui-service` / `ui-service` / `webapi-service` generators
 - **`/abap-cloud-rap:rap-bo-tests`** — generate a paste-ready ABAP Unit test class (with CDS test doubles) from a BDEF, one positive and one negative test per validation
 - **`/abap-cloud-rap:cds-view-design`** — design or review CDS view entities: layering, associations and cardinality, access control (DCL), currency and unit references
 - **`/abap-cloud-rap:atc-remediation`** — walk ATC violations methodically, grouped by category, refuses pseudo-comment suppressions by default
 - **`/abap-cloud-rap:clean-core-check`** — audit objects for clean core compliance (released APIs, no SAP table reads, no classic constructs, no SAP-standard modifications)
+- **`/abap-cloud-rap:ticket-check`** — score a ticket before coding (target system, named objects and released APIs, data model, rules, authorizations, package, testable acceptance criteria), ask about the gaps one question at a time, and hand over to the right skill; works without an SAP system
 - **`/abap-cloud-rap:bugfix`** — from a short dump, error message or wrong result to a user-confirmed cause, a failing ABAP Unit test and the smallest fix; reads dumps through ARC-1 and keeps business data out of the AI context
 
 Each plugin is **independent** — install either or both. They do not load each other's rules at runtime; the layering is conceptual, not enforced by Claude Code. If you want Clean ABAP rules applied to a Cloud/RAP skill invocation, install both plugins and reference the Clean ABAP plugin's behaviour explicitly.
@@ -109,7 +110,7 @@ Verify:
 claude plugin list
 ```
 
-You should see both plugins listed. The seven skills auto-register and become invokable as `/clean-abap:review`, `/clean-abap:refactor`, `/abap-cloud-rap:rap-bo-design`, `/abap-cloud-rap:rap-bo-tests`, `/abap-cloud-rap:cds-view-design`, `/abap-cloud-rap:atc-remediation`, `/abap-cloud-rap:clean-core-check`, `/abap-cloud-rap:bugfix`.
+You should see both plugins listed. The eight skills auto-register and become invokable as `/clean-abap:review`, `/clean-abap:refactor`, `/abap-cloud-rap:rap-bo-design`, `/abap-cloud-rap:rap-bo-tests`, `/abap-cloud-rap:cds-view-design`, `/abap-cloud-rap:atc-remediation`, `/abap-cloud-rap:clean-core-check`, `/abap-cloud-rap:bugfix`, `/abap-cloud-rap:ticket-check`.
 
 ### Important — MCP tool timeout
 
@@ -172,7 +173,7 @@ abap-agent-skills/
 │   ├── plugin.json
 │   ├── .claude-plugin/plugin.json
 │   ├── RULES.md                       # RAP / ABAP Cloud overlay rule set (single source)
-│   └── skills/{rap-bo-design,rap-bo-tests,cds-view-design,atc-remediation,clean-core-check,bugfix}/
+│   └── skills/{rap-bo-design,rap-bo-tests,cds-view-design,atc-remediation,clean-core-check,bugfix,ticket-check}/
 ├── scripts/
 │   ├── sync_skills.py                 # copy RULES.md into skills, validate against the specs
 │   └── build_portable.py              # render rules + skills for Copilot, Cursor, AGENTS.md readers
@@ -232,7 +233,7 @@ Apache 2.0 — see `LICENSE`. The Clean ABAP rules in `clean-abap/RULES.md` are 
 
 ## Credits
 
-The `bugfix` skill and the rule `no-business-data-in-the-ai-context` were inspired by the workflow skills in [marian-kamenistak/sap-ai-skills](https://github.com/marian-kamenistak/sap-ai-skills) (MIT), which cover the ABAP development cycle from ticket to transport for classic ABAP systems. The text here is written for ABAP Cloud and ARC-1 and does not copy theirs.
+The `bugfix` and `ticket-check` skills and the rule `no-business-data-in-the-ai-context` were inspired by the workflow skills in [marian-kamenistak/sap-ai-skills](https://github.com/marian-kamenistak/sap-ai-skills) (MIT), which cover the ABAP development cycle from ticket to transport for classic ABAP systems. The text here is written for ABAP Cloud and ARC-1 and does not copy theirs.
 
 ## Author
 

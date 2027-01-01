@@ -1,6 +1,6 @@
 # `abap-cloud-rap` plugin
 
-ABAP Cloud / RAP rules and six skills for AI coding agents (Agent Skills / Agent Plugins format; also installs as a Claude Code plugin). One of two plugins in the [abap-agent-skills](../README.md) repo (the other is [`clean-abap`](../clean-abap/README.md) — independent).
+ABAP Cloud / RAP rules and seven skills for AI coding agents (Agent Skills / Agent Plugins format; also installs as a Claude Code plugin). One of two plugins in the [abap-agent-skills](../README.md) repo (the other is [`clean-abap`](../clean-abap/README.md) — independent).
 
 ```bash
 claude plugin install abap-cloud-rap@abap-agent-skills
@@ -13,7 +13,7 @@ Independent from the [`clean-abap`](../clean-abap/README.md) plugin — install 
 ## What this plugin gives you
 
 - **19 ABAP Cloud / RAP rules** in [`RULES.md`](RULES.md), covering clean core (released APIs, no SAP-owned table reads, ABAP Cloud language scope, no SAP-standard modification), RAP behavior design (managed vs unmanaged, semantic key, draft handling, determinations/validations/side effects, action design, feature control), CDS design (interface → projection → consumption layering, required annotations, no business logic in projections, composition vs association, access control on every entry-point entity, association cardinality, currency and unit references), testing (ABAP Unit with CDS test doubles), and keeping personal and business data out of the AI context. Each rule has concrete CDS/BDEF/ABAP examples and the related ATC checks. Where BTP and S/4HANA on-prem differ, the rule calls it out.
-- **Six skills** invokable in any Claude Code session once installed:
+- **Seven skills** invokable in any Claude Code session once installed:
 
 | Skill | Invoke when |
 |-------|-------------|
@@ -22,6 +22,7 @@ Independent from the [`clean-abap`](../clean-abap/README.md) plugin — install 
 | **`/abap-cloud-rap:cds-view-design`** | The user asks to design, model, or review CDS view entities, layering, associations, or DCL access control, outside of a full RAP BO generation. Read-only review by default; reads through ARC-1 (`SAPRead` DDLS/DCLS/DDLX), writes only when asked. |
 | **`/abap-cloud-rap:atc-remediation`** | The user asks to fix, remediate, address, or triage ATC findings on an object, package, or transport. Groups findings by category, proposes a concrete fix per finding, refuses pseudo-comment suppressions by default. |
 | **`/abap-cloud-rap:clean-core-check`** | The user asks to audit clean core compliance, ABAP Cloud compatibility, released-API usage, or extension-point usage. Read-only. Distinguishes hard violations (never allowed in either system) from soft warnings (transitional in S/4HANA on-prem, hard in BTP). |
+| **`/abap-cloud-rap:ticket-check`** | The user has a ticket or requirement and wants to know if it is ready to build. Scores it against what an ABAP Cloud change needs (target system, named objects and released APIs, data model and keys, rules, authorization, package, testable acceptance criteria), asks about the gaps one question at a time, and names the skill to run next. Needs no SAP system; ARC-1 only checks that named objects exist. |
 | **`/abap-cloud-rap:bugfix`** | The user shares a short dump, error message, log entry or wrong result and wants it fixed. Finds the cause first (dumps read through ARC-1 `SAPDiagnose`), stops for the user to confirm it, reproduces it with a failing ABAP Unit test, then makes the smallest fix. Never reads table contents. |
 
 ## Scope — targets and out-of-scope

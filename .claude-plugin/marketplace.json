@@ -8,7 +8,7 @@
   "homepage": "https://github.com/matt1as/abap-agent-skills",
   "repository": "https://github.com/matt1as/abap-agent-skills",
   "metadata": {
-    "description": "7 ABAP skills across 2 independent plugins. Targets BTP ABAP Environment and S/4HANA on-prem in the ABAP Cloud development model. Not for ECC or classic non-Cloud ABAP.",
+    "description": "8 ABAP skills across 2 independent plugins. Targets BTP ABAP Environment and S/4HANA on-prem in the ABAP Cloud development model. Not for ECC or classic non-Cloud ABAP.",
     "version": "0.4.0"
   },
   "plugins": [
@@ -32,8 +32,8 @@
     {
       "name": "abap-cloud-rap",
       "source": "./abap-cloud-rap",
-      "description": "ABAP Cloud / RAP overlay plus six skills: rap-bo-design (build a full RAP BO via the official SAP ADT MCP generators), rap-bo-tests (generate ABAP Unit tests from a BDEF), cds-view-design (design or review CDS view entities, associations and access control), atc-remediation (walk ATC findings methodically), clean-core-check (audit clean core compliance), bugfix (dump or wrong result to confirmed cause, failing test and smallest fix). Self-contained; install the clean-abap plugin separately if you also want the universal Clean ABAP review and refactor skills. Targets BTP ABAP Environment and S/4HANA on-prem in the ABAP Cloud development model.",
-      "version": "0.6.0",
+      "description": "ABAP Cloud / RAP overlay plus seven skills: rap-bo-design (build a full RAP BO via the official SAP ADT MCP generators), rap-bo-tests (generate ABAP Unit tests from a BDEF), cds-view-design (design or review CDS view entities, associations and access control), atc-remediation (walk ATC findings methodically), clean-core-check (audit clean core compliance), bugfix (dump or wrong result to confirmed cause, failing test and smallest fix), ticket-check (score a ticket before coding and ask about the gaps). Self-contained; install the clean-abap plugin separately if you also want the universal Clean ABAP review and refactor skills. Targets BTP ABAP Environment and S/4HANA on-prem in the ABAP Cloud development model.",
+      "version": "0.7.0",
       "author": { "name": "Mattias Johansson" },
       "keywords": [
         "abap",
