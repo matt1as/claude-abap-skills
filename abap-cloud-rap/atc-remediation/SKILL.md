@@ -14,15 +14,15 @@ You are taking ATC (ABAP Test Cockpit) results, grouping them by check category,
 
 **Tool routing (read carefully).** Read the `## Tooling` section in `../CLAUDE.md` before the first tool call and follow it. For this skill the routing is:
 
-| Step | Primary | Fallback |
+| Step | Primary (ARC-1) | Fallback |
 |---|---|---|
-| Run the ATC check | `abap-adt` `abap_atc_run` → poll `abap_atc_get_result` | `arc-1` `SAPDiagnose action="atc"` |
-| Discover check variants | `arc-1` `SAPDiagnose action="atc_variants"` | ask the user for the variant name |
-| Read the offending source | `arc-1` `SAPRead` (use `grep=` to pull just the finding's lines) | ask the user to paste it |
-| Mechanical fixes | `abap-adt` `abap_atc_execute_deterministic_quickfixes`; for the rest, `abap_atc_apply_ai_fix` + `abap_atc_get_ai_fix_result` | `arc-1` `SAPDiagnose action="quickfix"` → `"apply_quickfix"` (returns deltas, writes nothing) |
-| Write the fix back and activate | `abap-adt` `abap_creation-create_object` / `abap_activate_objects` | `arc-1` `SAPWrite` + `SAPActivate` when write scope is enabled — syntax-check with `SAPDiagnose action="syntax"` first, read back after; otherwise hand the diff to the user |
+| Run the ATC check | `SAPDiagnose action="atc"` with `resultFormat="structured"` (pass `objects=[…]` for up to 20 objects, or `name`+`type`) | `abap-adt` `abap_atc_run` → poll `abap_atc_get_result` |
+| Discover check variants | `SAPDiagnose action="atc_variants"` (`variant="ABAP_CLOUD*"` filters by name) | ask the user for the variant name |
+| Read the offending source | `SAPRead` (use `grep=` to pull just the finding's lines) | ask the user to paste it |
+| Mechanical fixes | `SAPDiagnose action="quickfix"` (for findings with `hasQuickfix: true`) → `"apply_quickfix"` (returns deltas, writes nothing) | `abap-adt` `abap_atc_execute_deterministic_quickfixes`; `abap_atc_apply_ai_fix` + `abap_atc_get_ai_fix_result` |
+| Write the fix back and activate | `SAPWrite` (`update` / `edit_method`) + `SAPActivate` when write scope is enabled — syntax-check with `SAPDiagnose action="syntax"` first, read back after, confirm `SAPRead type=INACTIVE_OBJECTS` is clear; otherwise hand the diff to the user | `abap-adt` `abap_creation-create_object` / `abap_activate_objects` |
 
-If neither server exposes ATC, ask the user to paste ATC results from ADT. **Never invent ATC findings.**
+If no connected server exposes ATC, ask the user to paste ATC results from ADT. **Never invent ATC findings.**
 
 An expired session shows up as an error like `Your user was logged off` — that is an auth failure on that server, not a missing capability. Fall back for this run and tell the user which server needs re-authentication.
 
@@ -31,15 +31,15 @@ An expired session shows up as an error like `Your user was logged off` — that
 If not provided, ask which of these to target. Default to the narrowest scope.
 
 - A single ABAP object name
-- A package name (list its contents first with `arc-1` `SAPRead type=DEVC` so the user can confirm the scope)
+- A package name (list its contents first with `SAPRead type=DEVC` so the user can confirm the scope)
 - A transport request number
 - An existing ATC run / result ID (`abap_atc_get_result` with the stored `worklistId`)
 
-Also ask which check variant to run against, defaulting to **`ABAP_CLOUD_DEVELOPMENT_DEFAULT`** for ABAP Cloud development scope. Confirm it exists with `arc-1` `SAPDiagnose action="atc_variants"` rather than assuming.
+Also ask which check variant to run against, defaulting to **`ABAP_CLOUD_DEVELOPMENT_DEFAULT`** for ABAP Cloud development scope. Confirm it exists with `SAPDiagnose action="atc_variants"` rather than assuming.
 
 ## Procedure
 
-1. **Get ATC results.** Run the check per the tool-routing table above — `abap-adt` `abap_atc_run` first, `arc-1` `SAPDiagnose action="atc"` on hard failure, pasted output only when neither works. `abap_atc_run` returns a `worklistId`; the run is asynchronous, so poll `abap_atc_get_result` until the counts stop changing before you start grouping.
+1. **Get ATC results.** Run the check per the tool-routing table above — ARC-1 `SAPDiagnose action="atc"` first, `abap-adt` `abap_atc_run` on hard failure, pasted output only when neither works. Check the result's `complete` flag and per-object `coverage`: an object with status `notReported` is **unknown, not clean**. With `abap-adt`, `abap_atc_run` returns a `worklistId` and the run is asynchronous — poll `abap_atc_get_result` until the counts stop changing before you start grouping. If no variant was given, ARC-1 binds the system's configured default; state which variant actually ran.
 2. **Group findings by check category.** Typical categories:
    - **Clean Core / Cloud compatibility** — unreleased API usage, direct SELECT on SAP-owned tables, language-version violations
    - **Security & Authorization** — missing authorization checks, unsafe SQL, hard-coded user IDs
@@ -66,7 +66,7 @@ Also ask which check variant to run against, defaulting to **`ABAP_CLOUD_DEVELOP
 # ATC Remediation — <SCOPE>
 
 Variant: <check variant>
-Results from: abap-adt (worklistId <id>) | arc-1 SAPDiagnose | pasted by user
+Results from: arc-1 SAPDiagnose | abap-adt (worklistId <id>) | pasted by user
 Total findings: <N>
 
 ## Category breakdown
@@ -110,7 +110,7 @@ Total findings: <N>
 
 ## Hard rules for this command
 
-- **Follow the tool-routing table.** Official `abap-adt` ATC first, `arc-1` `SAPDiagnose` as fallback, pasted output last. Never invent ATC findings.
+- **Follow the tool-routing table.** ARC-1 `SAPDiagnose` ATC first, official `abap-adt` ATC as fallback, pasted output last. Never invent ATC findings.
 - **Name the server in the report.** The reader needs to know whether the counts came from `abap-adt` or `arc-1` to reproduce them.
 - **Always group by category.** A flat list of 200 findings is unactionable.
 - **Always cite the ATC check name.** "Fix this" is not a remediation.

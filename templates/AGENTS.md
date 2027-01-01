@@ -30,8 +30,8 @@ Pick one — the two scopes differ in released APIs, allowed CDS annotations, an
 
 If more than one ABAP MCP server is connected, pick **per capability**, not once per session:
 
-- **Official SAP server** (`SAPSE.adt-vscode`) — anything that **changes** the system (create, activate, transports), the **RAP generators**, and **ATC**. It has no source-read and no repository-search tool.
-- **A read-capable server** such as [ARC-1](https://github.com/arc-mcp/arc-1) — **reading source, searching the repository, listing a package, where-used and CDS impact, API release state**. It can also write and activate when its operator has enabled write scope.
+- **[ARC-1](https://github.com/arc-mcp/arc-1)** (primary) — **reading source, searching the repository, listing a package, where-used and CDS impact, API release state, syntax check, ABAP Unit, ATC and quick fixes** (`SAPRead`, `SAPSearch`, `SAPNavigate`, `SAPContext`, `SAPDiagnose`). When its operator has enabled write scope it also creates, writes and activates (`SAPWrite`, `SAPActivate`), runs the RAP service generator, and handles transports.
+- **Official SAP server** (`SAPSE.adt-vscode`, optional supplement) — the write path when ARC-1 is read-only, its own **RAP generators**, and **ATC**. It has no source-read and no repository-search tool.
 - **Neither available** — ask for the source to be pasted. Never invent source, ATC findings, object names, or release states.
 
 Fall back only when the primary is missing or returns a hard error (tool not found, session logged off, unauthorized) — a stale session is an auth failure, not a missing capability. When writing through a server that has no pre-write validation, syntax-check first, read the object back afterwards, and confirm nothing was left inactive after activating.
