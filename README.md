@@ -63,9 +63,9 @@ PRs adding content for unsupported scopes will be closed — see `CONTRIBUTING.m
 ## Prerequisites
 
 1. An **AI coding agent** with MCP support — [Claude Code](https://docs.claude.com/en/docs/claude-code), GitHub Copilot in VS Code, Cursor, Codex CLI, …
-2. The **official SAP ABAP MCP Server**, distributed as part of the [`SAPSE.adt-vscode`](https://marketplace.visualstudio.com/items?itemName=SAPSE.adt-vscode) extension, installed and connected to your ABAP system. Enable it under VS Code settings: `adt.mcpServer.enabled: true`
+2. [**ARC-1**](https://github.com/arc-mcp/arc-1), connected to your ABAP system. It is the primary server: read, search, diagnostics and — when its write scope is enabled — create/write/activate. Without any MCP server, the skills still work on source you paste in.
 3. A target system: BTP ABAP Environment or S/4HANA on-prem in Cloud development model
-4. *Optional but recommended* — a read-capable MCP such as [ARC-1](https://github.com/arc-mcp/arc-1). Without one, the review, refactor, and clean-core-check skills can only work on source you paste in, because the official server cannot read existing objects.
+4. *Optional* — the **official SAP ABAP MCP Server** from the [`SAPSE.adt-vscode`](https://marketplace.visualstudio.com/items?itemName=SAPSE.adt-vscode) extension (enable with `adt.mcpServer.enabled: true`). Use it as the write path when ARC-1 is read-only, for its RAP generators, or to work against several systems. It cannot read existing objects or search the repository.
 
 See `docs/mcp-setup.md` for connection details.
 
