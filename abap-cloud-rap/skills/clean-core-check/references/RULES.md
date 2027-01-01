@@ -150,8 +150,7 @@ ENDFORM.
 " Implement a released Cloud BAdI for an extension point SAP exposes
 CLASS zcl_check_order_priority DEFINITION
   PUBLIC FINAL
-  CREATE PUBLIC
-  FOR BADI BADI_SALES_ORDER_PRIORITY.   " released Cloud BAdI
+  CREATE PUBLIC.   " implements the released Cloud BAdI interface below
 
   PUBLIC SECTION.
     INTERFACES if_sales_order_priority.
@@ -175,7 +174,7 @@ ENDCLASS.
 ## RULE: managed-vs-unmanaged-decision-criteria
 **Why**: Choosing the wrong RAP implementation type costs weeks of refactoring later. `managed` is correct when the BO owns its persistence; `unmanaged` is only correct when persistence already exists in legacy code that cannot be migrated.
 **Do**:
-```abap
+```bdef
 " New BO on a new Z* table -> managed
 managed implementation in class zbp_r_salesorder unique;
 strict ( 2 );
@@ -196,7 +195,7 @@ etag master LastChangedAt
 }
 ```
 **Avoid**:
-```abap
+```bdef
 " Choosing unmanaged just because the developer is uncomfortable with managed.
 " Unmanaged is only correct when an existing non-RAP persistence layer (BAPI,
 " legacy update task) must be reused and migration is out of scope.
@@ -218,7 +217,7 @@ implementation in class zbp_r_salesorder unique
 ## RULE: semantic-key-alongside-technical-uuid
 **Why**: A UUID primary key is correct for technical stability and concurrency, but UUIDs are unreadable to humans and unusable as a business reference. Every BO needs both: UUID as the technical key, plus a human-readable, externally meaningful semantic key (e.g. `SalesOrder`, `MaterialNumber`).
 **Do**:
-```abap
+```cds
 " Database table
 @EndUserText.label : 'Sales Order'
 define table zsalesorder {
@@ -245,7 +244,7 @@ field ( numbering : managed, readonly ) SalesOrderUUID;
 field ( mandatory ) SalesOrder;
 ```
 **Avoid**:
-```abap
+```cds
 " UUID-only — operationally unusable. A user cannot quote it on a support ticket.
 @EndUserText.label : 'Sales Order'
 define table zsalesorder {
@@ -262,7 +261,7 @@ define table zsalesorder {
 ## RULE: draft-handling-with-correct-lock-strategy
 **Why**: Drafts are required when an editable BO needs multi-step input, server-side validation while typing, or any UI that allows incremental save. Enabling drafts without `lock master` produces concurrent edits with silent data loss; enabling them without a draft table prevents activation.
 **Do**:
-```abap
+```bdef
 managed implementation in class zbp_r_salesorder unique;
 strict ( 2 );
 with draft;
@@ -289,7 +288,7 @@ etag master LastChangedAt
 }
 ```
 **Avoid**:
-```abap
+```bdef
 " Draft declared on behaviour but no draft table — does not activate.
 managed implementation in class zbp_r_salesorder unique;
 with draft;
@@ -312,7 +311,7 @@ lock master                       " no 'total' modifier => lock contention bugs
 ## RULE: separate-determinations-validations-and-side-effects
 **Why**: Mixing default calculation, input rejection, and UI-refresh triggering into one behavior method makes the BO impossible to reason about: validations end up writing data, determinations end up vetoing input, and side effects fire on the wrong events. Each has a single, distinct purpose.
 **Do**:
-```abap
+```bdef
 define behavior for ZR_SalesOrder alias SalesOrder
 {
   " Determination: compute or default fields. Never reject.
@@ -331,7 +330,7 @@ define behavior for ZR_SalesOrder alias SalesOrder
 }
 ```
 **Avoid**:
-```abap
+```bdef
 " A validation that also writes default values. The framework treats this as
 " a validation only — the writes can be silently discarded or fire twice.
 validation validate_and_set_defaults on save { create; field Customer, Quantity; }
@@ -347,7 +346,7 @@ determination reject_blocked_customer on save { create; field Customer; }
 ## RULE: action-design-instance-static-factory
 **Why**: Actions are the only RAP construct for non-CRUD behavior. Choosing the wrong kind makes UIs awkward and confuses the framework: instance actions need an entity in context, static actions run without one, factory actions create new instances. Mixing them up makes the action either uncallable or unusable.
 **Do**:
-```abap
+```bdef
 define behavior for ZR_SalesOrder alias SalesOrder
 {
   " Instance action — operates on a specific order
@@ -362,7 +361,7 @@ define behavior for ZR_SalesOrder alias SalesOrder
 }
 ```
 **Avoid**:
-```abap
+```bdef
 define behavior for ZR_SalesOrder alias SalesOrder
 {
   " A "create from template" implemented as a regular instance action.
@@ -382,7 +381,7 @@ define behavior for ZR_SalesOrder alias SalesOrder
 ## RULE: feature-control-static-or-dynamic-where-each-belongs
 **Why**: Feature control determines whether a field is read-only, whether an action is enabled, and whether an entity is creatable. Static feature control is evaluated at design time and visible in tooling; dynamic feature control runs in the behavior pool and can react to instance state. Using dynamic where static would do bloats the behavior pool with trivial checks; using static where dynamic is needed gives the UI wrong information.
 **Do**:
-```abap
+```bdef
 define behavior for ZR_SalesOrder alias SalesOrder
 {
   " Static: the rule does not depend on instance state.
@@ -418,7 +417,7 @@ METHOD get_instance_features.
 ENDMETHOD.
 ```
 **Avoid**:
-```abap
+```bdef
 " Dynamic feature control for a rule that does not depend on instance state —
 " UUID is ALWAYS read-only. This runs the behavior pool on every UI refresh
 " for no reason.
@@ -435,7 +434,7 @@ field ( readonly ) Customer;
 ## RULE: cds-layering-interface-then-projection-then-consumption
 **Why**: A CDS view that mixes data shaping, business logic, and UI annotations cannot be reused, refactored, or tested. The interface/projection/consumption split is non-negotiable: it lets the same data feed an OData service, an analytical query, and another internal consumer without duplicating SQL.
 **Do**:
-```abap
+```cds
 " Layer 1 — Interface entity. Pure data shape. Stable contract. Reused everywhere.
 @AbapCatalog.viewEnhancementCategory: [#NONE]
 @AccessControl.authorizationCheck: #CHECK
@@ -487,7 +486,7 @@ define root view entity ZC_SalesOrder
 }
 ```
 **Avoid**:
-```abap
+```cds
 " One view doing everything: SQL, business logic, UI annotations.
 " Cannot be reused, cannot be safely refactored, every consumer pays for every annotation.
 @AccessControl.authorizationCheck: #CHECK
@@ -510,7 +509,7 @@ define view entity ZC_SalesOrder_EVERYTHING
 ## RULE: interface-entity-required-annotations
 **Why**: Interface entities are the long-term contract for every downstream consumer. Missing `@AccessControl.authorizationCheck` opens an authorization hole; missing `@AbapCatalog` flags produce subtle filter and key-handling bugs at runtime; missing `@VDM.viewType` makes the entity invisible to SAP's own tooling.
 **Do**:
-```abap
+```cds
 @AbapCatalog.viewEnhancementCategory: [#NONE]
 @AbapCatalog.compiler.compareFilter: true
 @AbapCatalog.preserveKey: true
@@ -528,7 +527,7 @@ define view entity ZI_SalesOrder
 }
 ```
 **Avoid**:
-```abap
+```cds
 " Missing authorization check — every caller bypasses authority by default.
 " Missing @AbapCatalog flags — filter and key behaviour is whatever the
 " current compiler default happens to be. Missing label — tooling shows raw name.
@@ -548,7 +547,7 @@ define view entity ZI_SalesOrder
 ## RULE: projection-views-contain-no-business-logic
 **Why**: A projection view's job is to expose a tailored shape of an interface view to one consumer (a RAP service, an OData service, an analytical query). The moment a projection adds a case expression, a join, or a calculated field, it stops being a projection and becomes a hidden second interface — invisible to other consumers and impossible to evolve.
 **Do**:
-```abap
+```cds
 " Pure structural mapping. Field selection, aliases, redirected associations only.
 @AccessControl.authorizationCheck: #CHECK
 define root view entity ZR_SalesOrder
@@ -566,7 +565,7 @@ define root view entity ZR_SalesOrder
 }
 ```
 **Avoid**:
-```abap
+```cds
 " Joins, case expressions, computed fields, currency conversion — none of this
 " belongs in a projection. Move it to the interface layer or a dedicated calculation view.
 @AccessControl.authorizationCheck: #CHECK
@@ -594,7 +593,7 @@ define root view entity ZR_SalesOrder
 ## RULE: composition-for-children-association-for-references
 **Why**: `composition` declares a parent-owns-child relationship — the lifecycle, locking, draft, and authorization of the child follow the root. `association` declares a non-owning reference. Using association where composition is needed breaks draft and lock handling silently; using composition where association is needed creates phantom ownership of data the BO does not own.
 **Do**:
-```abap
+```cds
 define view entity ZI_SalesOrder
   as select from zsalesorder as SalesOrder
   composition [0..*] of ZI_SalesOrderItem as _Items          " owned children
@@ -615,7 +614,7 @@ define behavior for ZI_SalesOrder alias SalesOrder
 }
 ```
 **Avoid**:
-```abap
+```cds
 " Items modelled as association — items will not be locked with the order,
 " will not be part of the draft, will not respect parent authorization.
 define view entity ZI_SalesOrder

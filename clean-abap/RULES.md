@@ -238,7 +238,7 @@ METHOD release_order.
   SELECT SINGLE * FROM zstock WHERE matnr = @order-material INTO @DATA(stock).
   IF stock-quantity < order-quantity. RAISE EXCEPTION NEW zcx_out_of_stock( ). ENDIF.
   UPDATE zstock SET quantity = quantity - @order-quantity WHERE matnr = @order-material.
-  cl_bgmc_process_factory=>get_default_factory( )->create( ... ).
+  notifier->send_confirmation( order ).
 ENDMETHOD.
 ```
 **ATC**: code pal for ABAP — *Method Length*
@@ -263,7 +263,7 @@ METHODS schedule_delivery
             carrier_service     TYPE zcarrier_service
             allow_partial       TYPE abap_bool OPTIONAL
             allow_express       TYPE abap_bool OPTIONAL
-            cost_limit          TYPE p LENGTH 13 DECIMALS 2 OPTIONAL
+            cost_limit          TYPE zcost_limit OPTIONAL
             requested_by_user   TYPE syuname OPTIONAL.
 ```
 **ATC**: code pal for ABAP — *Number of Method Parameters*
