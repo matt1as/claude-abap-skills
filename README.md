@@ -1,6 +1,6 @@
 # abap-agent-skills
 
-**The official SAP ABAP MCP Server gives your AI coding agent hands. This library gives it a brain.**
+**MCP servers such as ARC-1 give your AI coding agent hands and eyes. This library gives it a brain.**
 
 Two rule-set packages for modern ABAP development — SAP BTP ABAP Environment and S/4HANA on-prem in the ABAP Cloud development model. They work with **any AI coding agent**: install them as Claude Code plugins, or render them for GitHub Copilot, Cursor, and any tool that reads `AGENTS.md` with one script (see [Install](#install)). The two packages are independent — use either or both.
 
@@ -14,8 +14,8 @@ This is **not** an MCP server. There is no system connector code here. All syste
 
 | Component                                  | Role                                                                         |
 |--------------------------------------------|------------------------------------------------------------------------------|
-| `SAPSE.adt-vscode` (official SAP MCP)      | **Hands** — create/activate objects, run ATC, run unit tests, generate RAP services, transports |
-| [ARC-1](https://github.com/arc-mcp/arc-1) (community MCP, optional) | **Eyes** — read source, search the repository, dependency/where-used analysis, API release state; also a second pair of hands when its write scope is enabled |
+| [ARC-1](https://github.com/arc-mcp/arc-1) (community MCP) | **Hands and eyes** — read source, search, dependency/where-used, API release state, ATC, ABAP Unit; create/write/activate, RAP generation and transports when its write scope is enabled |
+| `SAPSE.adt-vscode` (official SAP MCP, optional supplement) | **Second pair of hands** — the write path when ARC-1 is read-only, its own RAP generators, multi-system via `destination` |
 | `abap-agent-skills` (this repo)            | **Brain** — what to write, what to avoid, how to structure RAP, how to review |
 
 The skills route **per capability**: ARC-1 first for everything it offers (read, search, diagnostics, ATC, and writes when its write scope is on), the official ADT server as an optional supplement, pasted source when neither is connected. See "Tool routing" below.
