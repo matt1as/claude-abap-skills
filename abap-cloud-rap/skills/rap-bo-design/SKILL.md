@@ -19,7 +19,7 @@ The "hand-crafted skeleton" path is a **fallback** for cases the generators do n
 | Step | Primary (ARC-1) | Fallback |
 |---|---|---|
 | Generate a full RAP stack from an existing, active table | `SAPWrite action="generate"` (`generator="ui-service"` or `"webapi-service"`; **`dryRun=true` first**) | `abap-adt` `abap_generators-*` |
-| Generate a stack **and** the persistent table (`x-ui-service`) | create the table with `SAPWrite` (`type="TABL"`), activate it, then `generate` with `ui-service` | `abap-adt` `abap_generators-*` (`x-ui-service`) |
+| Generate a stack **and** the persistent table (`x-ui-service`), single-entity only | create the table with `SAPWrite` (`type="TABL"`), activate it, then `generate` with `ui-service` | `abap-adt` `abap_generators-*` (`x-ui-service`) |
 | Create individual objects, activate, transports | `SAPWrite` + `SAPActivate` (batch `objects=[…]` for a stack), `SAPManage action="create_package"`, `SAPTransport` | `abap-adt` `abap_creation-*`, `abap_activate_objects`, `abap_transport-*` |
 | RAP handler scaffolding | `SAPWrite` `scaffold_rap_handlers`, `generate_behavior_implementation` | write the behavior pool by hand |
 | Confirm the target package exists / inspect it | `SAPRead type=DEVC` | proceed and let creation fail loudly |
@@ -56,16 +56,16 @@ Decision tree, in order:
 
 | Situation                                       | Path                                                                          |
 |-------------------------------------------------|-------------------------------------------------------------------------------|
-| New BO, no existing persistent table            | **`x-ui-service` generator** (official `abap-adt` only) — or, with ARC-1, write and activate the table first, then use `ui-service`. Creates persistent table, draft table, CDS interface, projection, BDEF, projection BDEF, behavior pool, access control, service definition, service binding, metadata extension |
-| New BO, persistent table already exists         | **`ui-service` generator** (ARC-1 `SAPWrite action="generate"` or `abap-adt`) — reuses the table, generates the rest of the UI stack |
-| New BO, Web API only (no Fiori UI)              | **`webapi-service` generator** (ARC-1 or `abap-adt`) — reuses table, generates Web API stack only   |
-| Pattern outside the generators (e.g. heterogeneous compositions, non-CDS sources, abstract entities) | **Hand-crafted fallback** — see Step 5 |
+| New BO, no existing persistent table            | **`x-ui-service` generator** (official `abap-adt` only; handles compositions) — or, for a **single-entity** BO with ARC-1, write and activate the table first, then use `ui-service`. Creates persistent table, draft table, CDS interface, projection, BDEF, projection BDEF, behavior pool, access control, service definition, service binding, metadata extension |
+| New BO, persistent table already exists         | **`ui-service` generator** (ARC-1 `SAPWrite action="generate"` for a **single-entity** BO; `abap-adt` for compositions) — reuses the table, generates the rest of the UI stack |
+| New BO, Web API only (no Fiori UI)              | **`webapi-service` generator** (ARC-1 for a single-entity BO, or `abap-adt`) — reuses table, generates Web API stack only   |
+| Multi-entity BO (parent/child composition) with only ARC-1 connected, or a pattern outside the generators (e.g. heterogeneous compositions, non-CDS sources, abstract entities) | **Hand-crafted fallback** — see Step 5 |
 
-With ARC-1 the generator IDs are `ui-service`, `webapi-service` (and `smbc` for customizing tables); 7.50 systems have no generators. With `abap-adt`, call `abap_generators-list_generators` once to confirm the available IDs in this system.
+ARC-1's generator builds the stack from **one table**, so it cannot produce child entities; route any composition design to `abap-adt` or the hand-crafted path. With ARC-1 the generator IDs are `ui-service`, `webapi-service` (and `smbc` for customizing tables); 7.50 systems have no generators. With `abap-adt`, call `abap_generators-list_generators` once to confirm the available IDs in this system.
 
 ### Step 2 — build the spec
 
-**ARC-1 path:** there is no JSON spec to author. `SAPWrite action="generate"` takes the table (`type="TABL"`, `name`), `package`, optional `transport`, and an optional `source` JSON with only the renames you want. The entity structure comes from the table, so model the table first (semantic key plus technical UUID key, currency/unit fields linked) and write it with `SAPWrite type="TABL"`. Run with `dryRun=true` and review SAP's planned objects and effective `input` before the real run. Skip the rest of this step.
+**ARC-1 path:** there is no JSON spec to author. `SAPWrite action="generate"` takes the table (`type="TABL"`, `name`), `package`, optional `transport`, and an optional `source` JSON with only the renames you want. The entity structure comes from the table, so model the table first (semantic key plus technical UUID key, currency/unit fields linked) and write it with `SAPWrite type="TABL"` (in Step 4, after the transport is chosen). Write the table and run the generator only after Step 3 has fixed the transport: for a recording package ARC-1 requires one even for `dryRun=true`, and the table write needs it too. Skip the rest of this step.
 
 **`abap-adt` path:** call `mcp__abap-adt__abap_generators-get_schema` for the chosen generator. The schema returns a `referenceContent` block with a `sessionId` — **use that sessionId verbatim** in the spec you submit. Then build the JSON spec:
 
@@ -89,9 +89,10 @@ If the package is not `$TMP`, look up existing transports with `SAPTransport act
 
 **Precondition — MCP client timeout.** Many MCP clients default to a tool timeout (~30 s in Claude Code) that is shorter than a full generator run, which can take 40–180 s for a multi-entity BO. The call may return "operation timed out" while the server keeps generating. **Before running this step**, ask the user to raise the client's MCP tool timeout to about 10 minutes (Claude Code: launch with `MCP_TIMEOUT=600000`). If they cannot, proceed anyway — the server will finish — and use the recovery path below to discover what was created.
 
-1. **ARC-1:** `SAPWrite action="generate"` with `dryRun=true`, then the real run with the transport from Step 3. The real run reads every planned object back and reports each as `found`, `missing`, `wrong_package`, `wrong_transport` or `unknown`; ARC-1 never deletes anything. **`abap-adt`:** call `mcp__abap-adt__abap_generators-generate_objects` with the spec from Step 2 and the transport from Step 3.
+0. **ARC-1, table missing:** write and activate the table (`SAPWrite type="TABL"`, then `SAPActivate`) with the Step 3 transport.
+1. **ARC-1:** `SAPWrite action="generate"` with `dryRun=true` (package and transport from Step 3; review SAP's planned objects and effective `input`), then the real run with the transport from Step 3. The real run reads every planned object back and reports each as `found`, `missing`, `wrong_package`, `wrong_transport` or `unknown`; ARC-1 never deletes anything. **`abap-adt`:** call `mcp__abap-adt__abap_generators-generate_objects` with the spec from Step 2 and the transport from Step 3.
 2. Collect the names of the generated objects from the response. **The response is the only authoritative source for actual names** — see naming caveat below.
-3. Activate if the generator did not (`abap-adt`: `abap_activate_objects` with the URIs; ARC-1: batch `SAPActivate objects=[…]`), then publish the binding with `SAPActivate action="publish_srvb"`.
+3. Activate if the generator did not (`abap-adt`: `abap_activate_objects` with the URIs; ARC-1: batch `SAPActivate objects=[…]`), then publish the binding with `SAPActivate action="publish_srvb"` — only when ARC-1 write scope is available; otherwise ask the user to publish it in ADT (Service Binding editor).
 4. Run the **post-generation review** below.
 
 **Naming caveat — names are not deterministic from the spec.** The generator inserts auto-namespace fragments that are not present in the input spec. Observed pattern: with `prefix: "Z"` and `projectName: "Flight"`, the consumption entity surfaced as `ZC_01FLIGHT` (note the `_01`), the service binding as `ZUI_FLIGHT_O4`. Do not predict names from the spec — use the response. If the response was lost (e.g. client-side timeout), recover in this order: (1) `SAPRead type=DEVC` on the target package — it lists everything the generator actually created, with real names and URIs; (2) `SAPSearch` for the naming pattern; (3) `SAPRead type=SRVB` (or `abap-adt` `abap_business_services-fetch_services`) with the most likely service binding name (`Z<prefix>UI_<PROJECTNAME>_O4` for V4 UI services), where a successful response confirms generation succeeded and surfaces the entity-set names.
@@ -105,7 +106,7 @@ Only when no generator fits. Emit:
 - BDEF — `managed implementation in class zbp_<root> unique; strict ( 2 ); with draft;` if drafts
 - Behavior pool class — one per entity, `FINAL`, `PRIVATE`-constructor, local handler classes for validations / determinations / actions
 
-Write them with ARC-1 `SAPWrite` (or, if ARC-1 is read-only, `abap-adt` `abap_creation-create_object` after `abap_creation-run_validation`) — in dependency order, then batch `SAPActivate`, then confirm `SAPRead type=INACTIVE_OBJECTS` is clear. **Do not treat a per-artifact syntax check as a gate here**: writing a RAP stack means intermediate states that legitimately do not compile (a BDEF before its behavior pool, a projection before its interface view), which is exactly why ARC-1's server-side pre-write check is advisory. Activation is the gate. A hand-crafted stack left half-activated is worse than no stack.
+Write them with ARC-1 `SAPWrite` (or, if ARC-1 is read-only, `abap-adt` `abap_creation-create_object` after `abap_creation-run_validation`) — in dependency order, then activate as a batch (ARC-1 `SAPActivate objects=[…]`, or `abap-adt` `abap_activate_objects` on the official-only path), then confirm `SAPRead type=INACTIVE_OBJECTS` is clear — or, if no read path exists, ask the user to check the inactive-objects list in ADT. **Do not treat a per-artifact syntax check as a gate here**: writing a RAP stack means intermediate states that legitimately do not compile (a BDEF before its behavior pool, a projection before its interface view), which is exactly why ARC-1's server-side pre-write check is advisory. Activation is the gate. A hand-crafted stack left half-activated is worse than no stack.
 
 ## Post-generation review
 
@@ -138,7 +139,8 @@ Flag every gap in the output report. Do not silently fix issues that change sema
 
 ## Generated spec
 ` ` `json
-<full JSON spec submitted to abap_generators-generate_objects, including sessionId>
+<abap-adt: full JSON spec submitted to abap_generators-generate_objects, including sessionId>
+<ARC-1: the exact SAPWrite action="generate" arguments (generator, table, package, transport, source) and the `input` SAP returned>
 ` ` `
 
 ## Generated objects
@@ -180,7 +182,7 @@ Flag every gap in the output report. Do not silently fix issues that change sema
 ## Hard rules for this command
 
 - **Use the generator when one fits.** A hand-crafted skeleton is the fallback, not the default.
-- **Always include `sessionId`** from the schema response in the generation spec — verbatim.
+- **`abap-adt` path: always include `sessionId`** from the schema response in the generation spec — verbatim. (ARC-1 has no spec or session; report the `SAPWrite` arguments and returned `input` instead.)
 - **Set `MCP_TIMEOUT=600000` (10 min) before launching Claude Code** when generation is on the plan. A 30 s client timeout against a 2 min server operation looks like a failure but is not.
 - **Names come from the generation response, not the spec.** The generator adds suffixes (`_01`) and infixes (`UI`) that are not in the input. If the response is missing, recover via `fetch_services` with the conventional binding name pattern, never invent names downstream.
 - **Apply every rule from this plugin's `references/RULES.md`** in the post-generation review.
