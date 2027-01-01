@@ -4,6 +4,8 @@
 
 Universal rules for any modern ABAP work (BTP ABAP Environment or S/4HANA on-prem in ABAP Cloud development model). Derived from the [SAP Clean ABAP styleguide](https://github.com/SAP/styleguides/blob/main/clean-abap/CleanABAP.md), distilled into AI-enforceable form.
 
+**Attribution.** This rule set is adapted from the [SAP Clean ABAP styleguide](https://github.com/SAP/styleguides) © SAP SE, licensed under [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). Changes were made: the guide's recommendations were selected, condensed, reworded and extended with AI-enforcement criteria and examples. SAP does not endorse this work.
+
 These rules apply **before** the ABAP Cloud / RAP overlay. The overlay refines and extends them — it does not relax them.
 
 When generating or reviewing ABAP, apply every rule below. When two rules appear to conflict, prefer the one with the stronger consequence stated in the **Why** line.
