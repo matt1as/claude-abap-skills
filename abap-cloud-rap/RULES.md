@@ -638,6 +638,141 @@ define view entity ZI_SalesOrder
 
 ---
 
+## RULE: access-control-on-every-entry-point-entity
+**Why**: CDS access control is evaluated only for the entity that ABAP SQL (or a service framework) reads directly. It is **not** inherited by an entity that selects from a protected one, so a new view or projection on top of a protected interface view silently returns every row unless it has an access control of its own. Unprotected entry points are an authorization hole that no ATC check on the interface view can see.
+**Do**:
+```cds
+" Interface entity: MANDATORY makes a missing or deleted DCL a runtime error instead of a silent gap.
+@AccessControl.authorizationCheck: #MANDATORY
+@EndUserText.label: 'Sales Order — Interface'
+define view entity ZI_SalesOrder
+  as select from zsalesorder as SalesOrder
+{
+  key SalesOrderUUID,
+      SalesOrder,
+      SalesOrganization,
+      Customer
+}
+```
+```cds
+@EndUserText.label: 'Access control for ZI_SalesOrder'
+@MappingRole: true
+define role ZI_SalesOrder
+{
+  grant select on ZI_SalesOrder
+    where ( SalesOrganization ) = aspect pfcg_auth( ZSALESORG, SALESORG, ACTVT = '03' );
+}
+```
+```cds
+" Projection on top: reuse the conditions 1:1 instead of copying them.
+@EndUserText.label: 'Access control for ZR_SalesOrder'
+@MappingRole: true
+define role ZR_SalesOrder
+{
+  grant select on ZR_SalesOrder
+    where inheriting conditions from entity ZI_SalesOrder;
+}
+```
+**Avoid**:
+```cds
+" #CHECK only warns when no DCL exists, and #NOT_REQUIRED (the default) does not even warn.
+" The projection has no DCL, so the service returns rows of every sales organization.
+@AccessControl.authorizationCheck: #NOT_REQUIRED
+define root view entity ZR_SalesOrder
+  provider contract transactional_query
+  as projection on ZI_SalesOrder
+{
+  key SalesOrderUUID,
+      SalesOrder,
+      SalesOrganization,
+      Customer
+}
+```
+**System scope**: Identical on BTP and S/4HANA on-prem. `#NOT_ALLOWED` is correct only for technical entities where access control would be harmful (for example a value-list helper with no business data); say so in a comment. Access control is off for user `SAP*` (emergency mode) and for ABAP SQL with `PRIVILEGED ACCESS`: never use `PRIVILEGED ACCESS` to make a missing DCL "work". Keep classic authority checks for start authorizations and use DCL for row-level protection. The DCL syntax above follows the ABAP keyword documentation (`DEFINE ROLE`, PFCG conditions, `INHERITING CONDITIONS FROM ENTITY`) and is **not verified against a live system**: confirm it in ADT before relying on it, and check the authorization object name exists in your system.
+**ATC**: SAP standard ATC — *CDS: Mandatory annotations* flags a missing `@AccessControl.authorizationCheck`. It does not detect a projection that lacks its own DCL.
+
+---
+
+## RULE: associations-declare-cardinality-and-stay-exposed
+**Why**: An association is only turned into a join when a path expression uses it, so exposing associations costs nothing and lets each consumer pay only for what it reads. A join written into the view makes every consumer pay for it. An association without a declared cardinality defaults to *many to one*, which is wrong for a to-many target and then either blocks path expressions in `WHERE` or returns duplicated rows.
+**Do**:
+```cds
+@AccessControl.authorizationCheck: #MANDATORY
+@EndUserText.label: 'Sales Order Item — Interface'
+define view entity ZI_SalesOrderItem
+  as select from zsalesorderitem as Item
+  association to parent ZI_SalesOrder as _SalesOrder
+    on $projection.SalesOrderUUID = _SalesOrder.SalesOrderUUID
+  association of many to one I_Product as _Product
+    on $projection.Product = _Product.Product
+{
+  key SalesOrderItemUUID,
+      SalesOrderUUID,
+      Product,
+      _SalesOrder,
+      _Product
+}
+```
+**Avoid**:
+```cds
+" Join instead of association: every reader of this view pays for the product join.
+" No cardinality on the association: defaults to many-to-one, which is wrong for a to-many target.
+@AccessControl.authorizationCheck: #MANDATORY
+@EndUserText.label: 'Sales Order Item — Interface'
+define view entity ZI_SalesOrderItem
+  as select from zsalesorderitem as Item
+    inner join I_Product as Product
+      on Item.Product = Product.Product
+  association to ZI_SalesOrderSchedule as _Schedule
+    on $projection.SalesOrderItemUUID = _Schedule.SalesOrderItemUUID
+{
+  key Item.SalesOrderItemUUID,
+      Item.Product,
+      Product.ProductType
+}
+```
+**System scope**: Identical on BTP and S/4HANA on-prem. Write the cardinality in words (`association of many to one`, `of one to many`): the keyword documentation recommends it over the bracket form. An exposed association needs the fields of its `ON` condition in the select list. An association whose target is a **projection view** cannot be used in a path expression, so point associations at interface entities. Use a join only when the data truly belongs in every row of the result (an inner join that filters rows, or a union).
+**ATC**: none known for cardinality; the syntax check reports the unexposed `ON` fields.
+
+---
+
+## RULE: amounts-and-quantities-carry-currency-or-unit-reference
+**Why**: An amount is stored as a bare number and only the currency key tells how many decimals it has and what it means; a quantity is the same with its unit. Without the reference annotation, an amount or quantity shown in Fiori, exposed through OData, or used in an expression is formatted with default decimals and can be summed across currencies without notice.
+**Do**:
+```cds
+@AccessControl.authorizationCheck: #MANDATORY
+@EndUserText.label: 'Sales Order Item — Interface'
+define view entity ZI_SalesOrderItem
+  as select from zsalesorderitem as Item
+{
+  key SalesOrderItemUUID,
+      @Semantics.amount.currencyCode: 'TransactionCurrency'
+      NetAmount,
+      TransactionCurrency,
+      @Semantics.quantity.unitOfMeasure: 'OrderQuantityUnit'
+      OrderQuantity,
+      OrderQuantityUnit
+}
+```
+**Avoid**:
+```cds
+" NetAmount and OrderQuantity have no reference: the consumer cannot tell the currency or
+" unit, and both reference fields are missing from the projection list as well.
+@AccessControl.authorizationCheck: #MANDATORY
+@EndUserText.label: 'Sales Order Item — Interface'
+define view entity ZI_SalesOrderItem
+  as select from zsalesorderitem as Item
+{
+  key SalesOrderItemUUID,
+      NetAmount,
+      OrderQuantity
+}
+```
+**System scope**: Identical on BTP and S/4HANA on-prem. For the database type `CURR` the reference is mandatory; for other numeric types it is what makes the field an amount. Reference annotations are propagated through view entities that select from tables or other CDS entities, but **keep the currency or unit field in every projection list**, or the reference breaks. Never add or compare amounts in different currencies: convert first with `currency_conversion`.
+**ATC**: none known; per the keyword documentation the CDS syntax check itself requires the reference for a `CURR` field.
+
+---
+
 ## RULE: every-behavior-class-has-abap-unit-with-cds-test-doubles
 **Why**: A RAP behavior implementation that has no test cannot be safely changed, and the framework will not catch logic errors in determinations and validations — only syntax errors. ABAP Unit tests must live in the same include as the implementation, must use the CDS test double framework for the data they read and an SQL test double for the BO's persistence table, so nothing touches live data, and must never assume any specific row exists in the database.
 **Do**:
