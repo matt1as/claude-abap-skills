@@ -26,6 +26,18 @@ Pick one — the two scopes differ in released APIs, allowed CDS annotations, an
 
 ---
 
+## What must never go to the AI
+
+- **Production data and production systems.** Point the agent at a development or test system only.
+- **Table contents and personal data**: names, addresses, bank details, HR, health, customer and employee records. Source code, CDS and DDIC definitions are enough for almost every task. Leave ARC-1's `SAP_ALLOW_DATA_PREVIEW` and `SAP_ALLOW_FREE_SQL` off unless you have a stated reason.
+- **Short dumps and logs** only with personal and business values masked. Dump details can carry variable values, and ARC-1 treats reading dumps as an ordinary read, not as data access.
+- **Credentials**: passwords, tokens, RFC and communication-arrangement secrets.
+- **Tests use invented data.** Never copy values from a dump, a log or a table into test data or into source code.
+
+Rule: `no-business-data-in-the-ai-context` in `abap-cloud-rap/RULES.md`.
+
+---
+
 ## Choosing between MCP servers
 
 If more than one ABAP MCP server is connected, pick **per capability**, not once per session:
@@ -65,7 +77,7 @@ This project relies on the rule sets from [`abap-agent-skills`](https://github.c
   - Commands: `/clean-abap:review`, `/clean-abap:refactor`.
 - **ABAP Cloud / RAP** — RAP BO design, ATC remediation, clean-core compliance.
   - Rules: `abap-cloud-rap/RULES.md` in the installed plugin.
-  - Commands: `/abap-cloud-rap:rap-bo-design`, `/abap-cloud-rap:atc-remediation`, `/abap-cloud-rap:clean-core-check`.
+  - Commands: `/abap-cloud-rap:rap-bo-design`, `/abap-cloud-rap:atc-remediation`, `/abap-cloud-rap:clean-core-check`, `/abap-cloud-rap:bugfix`.
 
 Apply the plugin rule sets as defaults for any ABAP code generated or edited, not just when a slash command is invoked.
 

@@ -880,3 +880,27 @@ METHOD reject_unknown_customer.
 ENDMETHOD.
 ```
 **System scope**: Identical on BTP and S/4HANA on-prem. The CDS and SQL test double frameworks (`cl_cds_test_environment`, `cl_osql_test_environment`) are available on both.
+
+---
+
+## RULE: no-business-data-in-the-ai-context
+**Why**: Everything the agent reads goes into the model's context and usually into the client's logs and history. Table rows, application logs and the variable values in a short dump hold personal and business data (names, addresses, bank details, prices) that must not leave the system, and a test that copies such values turns them into source code that is committed and transported.
+**Do**: work from structure and invented data. Read source, DDIC definitions and CDS definitions, never rows; ask the user to describe a data pattern ("two items with the same key") rather than to paste the data. Mask values before pasting a dump or log excerpt, and write test data that is obviously made up:
+```abap
+METHOD reject_duplicate_item.
+  cds_test_environment->insert_test_data( VALUE i_salesorderitem(
+    ( salesorder = '9000000001' salesorderitem = '10' material = 'TEST-MAT-01' )
+    ( salesorder = '9000000001' salesorderitem = '10' material = 'TEST-MAT-02' ) ) ).
+ENDMETHOD.
+```
+**Avoid**: reading row contents to look at "the bad record", pasting an unmasked dump, or copying real values into a test:
+```abap
+METHOD reject_duplicate_item.
+  " Values copied from a real dump: a real customer's order and a real person's name
+  cds_test_environment->insert_test_data( VALUE i_salesorderitem(
+    ( salesorder = '0000812345' salesorderitem = '10' material = 'MARIA-SCHMIDT-TEL-0151' ) ) ).
+ENDMETHOD.
+```
+**Tools**: ARC-1 puts row access behind its data scope: `SAPRead type=TABLE_CONTENTS` / `type=TABLE_QUERY`, `SAPQuery` (including `action="application_log"`), `SAPDiagnose action="odata_perf"` and `action="authorization_trace"` all need `SAP_ALLOW_DATA_PREVIEW`, and free-form SQL needs `SAP_ALLOW_FREE_SQL` on top. Leave both off unless the user turns it on for a stated reason, and even then do not read tables that hold personal data. **Dumps are not behind that gate**: in ARC-1 1.13.2 `SAPDiagnose action="dumps"` is classified as a read-scope action, so a read-only connection can still return variable values in a dump detail. Request only the sections the diagnosis needs, do not set `includeFullText`, and tell the user before pasting any of it into a ticket, a test or a commit message. If such data has reached the conversation, say so, do not repeat it, and do not write it to any file.
+**System scope**: Identical on BTP and S/4HANA on-prem. Production systems make this stricter, not looser: point the agent at a development or test system only.
+**ATC**: none (this is a rule about the agent's own behaviour, not about code)
