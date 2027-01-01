@@ -505,12 +505,10 @@ define view entity ZC_SalesOrder_EVERYTHING
 ---
 
 ## RULE: interface-entity-required-annotations
-**Why**: Interface entities are the long-term contract for every downstream consumer. Missing `@AccessControl.authorizationCheck` opens an authorization hole; missing `@AbapCatalog` flags produce subtle filter and key-handling bugs at runtime; missing `@VDM.viewType` makes the entity invisible to SAP's own tooling.
+**Why**: Interface entities are the long-term contract for every downstream consumer. Missing `@AccessControl.authorizationCheck` opens an authorization hole; a missing `@EndUserText.label` leaves tooling showing the raw name; missing `@VDM.viewType` makes the entity invisible to SAP's own tooling.
 **Do**:
 ```cds
 @AbapCatalog.viewEnhancementCategory: [#NONE]
-@AbapCatalog.compiler.compareFilter: true
-@AbapCatalog.preserveKey: true
 @AccessControl.authorizationCheck: #CHECK
 @EndUserText.label: 'Sales Order — Interface'
 @Metadata.ignorePropagatedAnnotations: true
@@ -527,8 +525,7 @@ define view entity ZI_SalesOrder
 **Avoid**:
 ```cds
 " Missing authorization check — every caller bypasses authority by default.
-" Missing @AbapCatalog flags — filter and key behaviour is whatever the
-" current compiler default happens to be. Missing label — tooling shows raw name.
+" Missing label — tooling shows the raw name.
 define view entity ZI_SalesOrder
   as select from zsalesorder as SalesOrder
 {
@@ -537,7 +534,7 @@ define view entity ZI_SalesOrder
       Customer
 }
 ```
-**System scope**: Identical on BTP and S/4HANA on-prem. `@AbapCatalog.sqlViewName` is **not** used on view entities — it belongs to legacy DDL views (`define view`), which are forbidden in ABAP Cloud. Always use `define view entity`.
+**System scope**: Identical on BTP and S/4HANA on-prem. `@AbapCatalog.sqlViewName` is **not** used on view entities — it belongs to legacy DDL views (`define view`), which are forbidden in ABAP Cloud. Always use `define view entity`. Do **not** copy `@AbapCatalog.compiler.compareFilter` or `@AbapCatalog.preserveKey` from older DDIC-based views: per the ABAP Keyword Documentation `compareFilter` is "not required and not allowed" in view entities (the filter is compared implicitly), and `preserveKey` is obsolete (it defined the key of the CDS-managed DDIC view that view entities do not have). `@AbapCatalog.viewEnhancementCategory` is allowed on view entities. For the access-control value, see `access-control-on-every-entry-point-entity` (`#MANDATORY` where the entity must never be readable without a DCL).
 **ATC**: SAP standard ATC — *CDS: Mandatory annotations*
 
 ---
