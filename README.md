@@ -1,6 +1,6 @@
 # abap-agent-skills
 
-**The official SAP ABAP MCP Server gives your AI coding agent hands. This library gives it a brain.**
+**MCP servers such as ARC-1 give your AI coding agent hands and eyes. This library gives it a brain.**
 
 Two rule-set packages for modern ABAP development — SAP BTP ABAP Environment and S/4HANA on-prem in the ABAP Cloud development model. They work with **any AI coding agent**: install them as Claude Code plugins, or render them for GitHub Copilot, Cursor, and any tool that reads `AGENTS.md` with one script (see [Install](#install)). The two packages are independent — use either or both.
 
@@ -14,8 +14,8 @@ This is **not** an MCP server. There is no system connector code here. All syste
 
 | Component                                  | Role                                                                         |
 |--------------------------------------------|------------------------------------------------------------------------------|
-| `SAPSE.adt-vscode` (official SAP MCP)      | **Hands** — create/activate objects, run ATC, run unit tests, generate RAP services, transports |
-| [ARC-1](https://github.com/arc-mcp/arc-1) (community MCP, optional) | **Eyes** — read source, search the repository, dependency/where-used analysis, API release state; also a second pair of hands when its write scope is enabled |
+| [ARC-1](https://github.com/arc-mcp/arc-1) (community MCP) | **Hands and eyes** — read source, search, dependency/where-used, API release state, ATC, ABAP Unit; create/write/activate, RAP generation and transports when its write scope is enabled |
+| `SAPSE.adt-vscode` (official SAP MCP, optional supplement) | **Second pair of hands** — the write path when ARC-1 is read-only, its own RAP generators, multi-system via `destination` |
 | `abap-agent-skills` (this repo)            | **Brain** — what to write, what to avoid, how to structure RAP, how to review |
 
 The skills route **per capability**: ARC-1 first for everything it offers (read, search, diagnostics, ATC, and writes when its write scope is on), the official ADT server as an optional supplement, pasted source when neither is connected. See "Tool routing" below.
@@ -63,11 +63,11 @@ PRs adding content for unsupported scopes will be closed — see `CONTRIBUTING.m
 ## Prerequisites
 
 1. An **AI coding agent** with MCP support — [Claude Code](https://docs.claude.com/en/docs/claude-code), GitHub Copilot in VS Code, Cursor, Codex CLI, …
-2. The **official SAP ABAP MCP Server**, distributed as part of the [`SAPSE.adt-vscode`](https://marketplace.visualstudio.com/items?itemName=SAPSE.adt-vscode) extension, installed and connected to your ABAP system. Enable it under VS Code settings: `adt.mcpServer.enabled: true`
+2. [**ARC-1**](https://github.com/arc-mcp/arc-1), connected to your ABAP system. It is the primary server: read, search, diagnostics and — when its write scope is enabled — create/write/activate. Without any MCP server, the skills still work on source you paste in.
 3. A target system: BTP ABAP Environment or S/4HANA on-prem in Cloud development model
-4. *Optional but recommended* — a read-capable MCP such as [ARC-1](https://github.com/arc-mcp/arc-1). Without one, the review, refactor, and clean-core-check skills can only work on source you paste in, because the official server cannot read existing objects.
+4. *Optional* — the **official SAP ABAP MCP Server** from the [`SAPSE.adt-vscode`](https://marketplace.visualstudio.com/items?itemName=SAPSE.adt-vscode) extension (enable with `adt.mcpServer.enabled: true`). Use it as the write path when ARC-1 is read-only, for its RAP generators, or to work against several systems. It cannot read existing objects or search the repository.
 
-See `docs/mcp-setup.md` for connection details.
+Install ARC-1 from its own README; see `docs/mcp-setup.md` for how the skills use it and for the official server's setup walkthrough.
 
 ---
 

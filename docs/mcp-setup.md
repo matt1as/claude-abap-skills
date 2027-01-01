@@ -1,14 +1,20 @@
-# MCP Setup — connecting Claude Code to your ABAP system
+# MCP Setup — connecting an AI agent to your ABAP system
 
-This guide covers the shortest path from a fresh Claude Code install plus the
-official `SAPSE.adt-vscode` extension to a working ABAP MCP connection.
+The skills use **ARC-1 first** and the official SAP ADT MCP as an optional
+supplement. Nothing in `abap-agent-skills` starts or implements either server.
 
-This repo assumes the MCP server is provided by the VS Code extension. Nothing
-in `abap-agent-skills` starts or implements the server itself.
+- **ARC-1** (primary): install and configure it following its own README at
+  <https://github.com/arc-mcp/arc-1>. The section
+  "ARC-1 — notes for these skills" near the end of this page covers how the
+  skills use it and how to check its write scope.
+- **Official SAP ADT MCP** (`SAPSE.adt-vscode`, optional supplement): the rest
+  of this page is a walkthrough for it, from a fresh install to a working
+  connection. Use it for multi-system work, its RAP generators, or as the write
+  path when ARC-1 is read-only.
 
-## What you will finish with
+## What you will finish with (official ADT MCP)
 
-At the end of this setup:
+At the end of the official-server setup:
 
 - `claude mcp list` shows `abap-adt` as connected
 - `mcp__abap-adt__abap_list_destinations` returns at least one configured
@@ -16,10 +22,9 @@ At the end of this setup:
 - `mcp__abap-adt__abap_generators-list_generators` returns the three RAP
   generators
 
-Optionally, a second read-capable MCP alongside it — see
-"Optional — add a read-capable MCP (ARC-1)" near the end of this page. The
-official server cannot read existing object source or search the repository, so
-without one, the review/refactor/audit skills work on pasted source only.
+The official server cannot read existing object source or search the repository,
+so run it alongside ARC-1 (see the end of this page); with neither connected,
+the review/refactor/audit skills work on pasted source only.
 
 If you want to use the RAP generator skill, launch Claude Code with a longer
 timeout:
@@ -291,7 +296,7 @@ MCP_TIMEOUT=600000 claude
 Without this, the local MCP server can be healthy while Claude Code still gives
 up too early on valid long-running generator operations.
 
-## Optional — add a read-capable MCP (ARC-1)
+## ARC-1 — notes for these skills
 
 The official server has no source-read and no repository-search tool. Everything
 in this repo that inspects existing code — `/clean-abap:review`,
@@ -300,8 +305,8 @@ post-generation review inside `/abap-cloud-rap:rap-bo-design` — therefore fall
 back to source you paste in, unless a second, read-capable MCP is connected.
 
 [ARC-1](https://github.com/arc-mcp/arc-1) is the community server this repo's
-skills are written against for that half of the work. It is **optional**: leave
-it out and every skill still runs, just on pasted source.
+skills are written against. It is the primary server: leave every server out
+and the skills still run, just on pasted source.
 
 Two things to understand before installing it:
 
