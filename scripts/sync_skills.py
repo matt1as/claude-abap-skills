@@ -22,6 +22,7 @@ ROOT = Path(__file__).resolve().parent.parent
 PLUGINS = ["clean-abap", "abap-cloud-rap"]
 BANNER = "<!-- GENERATED from {src} by scripts/sync_skills.py. Do not edit; edit the source and re-run the script. -->\n\n"
 NAME = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
+SCHEMAS = {f"https://agent-plugins.org/schemas/{v}/plugin.schema.json" for v in ("1.0.0", "1.1.0")}
 PLUGIN_NAME = re.compile(r"^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$")
 
 
@@ -33,7 +34,10 @@ def frontmatter(text):
     for line in m.group(1).splitlines():
         if ":" in line and not line.startswith(" "):
             k, v = line.split(":", 1)
-            meta[k.strip()] = v.strip()
+            v = v.strip()
+            if len(v) >= 2 and v[0] == v[-1] and v[0] in "\"'":
+                v = v[1:-1]  # quoted scalar: validate the decoded value
+            meta[k.strip()] = v
     return meta
 
 
@@ -58,8 +62,8 @@ def main():
             d = json.loads(f.read_text(encoding="utf-8"))
             if d.get("name") != p or not PLUGIN_NAME.match(d.get("name", "")) or len(d["name"]) > 64:
                 problems.append(f"{p}/{rel}: bad or mismatched name")
-            if rel == "plugin.json" and "$schema" not in d:
-                problems.append(f"{p}/{rel}: $schema is required by Agent Plugins")
+            if rel == "plugin.json" and d.get("$schema") not in SCHEMAS:
+                problems.append(f"{p}/{rel}: $schema must be one of {sorted(SCHEMAS)}")
         # skills
         for sdir in sorted((pdir / "skills").iterdir()):
             skill = sdir / "SKILL.md"
@@ -74,6 +78,8 @@ def main():
             if meta.get("name") != sdir.name or not NAME.match(sdir.name) or len(sdir.name) > 64:
                 problems.append(f"{rel}: name must equal directory name, lowercase-hyphen, <=64 chars")
             d = meta.get("description", "")
+            if d[:1] in (">", "|"):
+                problems.append(f"{rel}: block/folded YAML scalars are not supported by this validator; use a single-line description")
             if not 1 <= len(d) <= 1024:
                 problems.append(f"{rel}: description must be 1-1024 chars (is {len(d)})")
             if len(text.splitlines()) > 500:
