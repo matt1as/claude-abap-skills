@@ -404,3 +404,131 @@ CREATE OBJECT processor
             log    = application_log.
 ```
 **ATC**: code pal for ABAP — *CREATE OBJECT Statement Usage*
+
+---
+
+## RULE: stable-package-interfaces-no-cycles
+**Why**: Package interfaces are the only contract other packages may rely on. A dependency cycle or a read that skips the interface makes a package impossible to change, test, or transport on its own — and in ABAP Cloud, the package check turns it into a hard error rather than a style point.
+**Do**:
+```
+Z_SALES_ORDER_API    (package interface: zif_sales_order_api, zcx_sales_order_error)
+   ▲ uses
+Z_SALES_ORDER_APP    (application layer: behavior pools, services)
+   ▲ uses
+Z_SALES_ORDER_UI     (UI layer: service definitions, bindings)
+```
+Dependencies point one way only (UI → application → API). Anything another package needs is published **explicitly** in the package's interface; everything else stays hidden.
+**Avoid**:
+```
+Z_SALES_ORDER_APP  →  Z_SALES_ORDER_UI     (upward: application reads a UI-layer object)
+Z_SALES_ORDER_UI   →  Z_SALES_ORDER_APP    (cycle: the two packages now depend on each other)
+Z_BILLING          →  Z_SALES_ORDER_APP    (cross-layer read of an object that is not in a package interface)
+```
+**ATC**: SAP standard ATC — *Package Check* (use of objects that are not visible through a package interface)
+
+---
+
+## RULE: prefer-string-functions-over-condense-shift
+**Why**: `CONDENSE`, `SHIFT` and friends modify the variable in place, so the original value is lost and the result cannot be used inside an expression. String functions return a new value, compose in string templates and `COND`/`SWITCH`, and make the data flow obvious.
+**Do**:
+```abap
+DATA(clean_name)   = condense( val = customer_name ).
+DATA(without_zero) = shift_left( val = material_number sub = `0` ).
+DATA(label)        = |{ to_upper( condense( val = category ) ) }: { description }|.
+DATA(masked)       = replace( val = iban sub = substring( val = iban off = 4 ) with = `****` ).
+```
+**Avoid**:
+```abap
+DATA(clean_name) = customer_name.
+CONDENSE clean_name.
+
+DATA(without_zero) = material_number.
+SHIFT without_zero LEFT DELETING LEADING '0'.
+```
+**ATC**: none dedicated — code pal for ABAP *Obsolete Statement* covers related legacy string statements (check the variant you run)
+
+---
+
+## RULE: use-packed-numbers-for-money-never-float
+**Why**: Binary floating point (`f`) cannot represent most decimal fractions exactly, so sums of currency amounts drift by fractions of a cent and comparisons with `=` fail unpredictably. Amounts need exact decimal arithmetic.
+**Do**:
+```abap
+TYPES ty_amount TYPE p LENGTH 15 DECIMALS 2.
+
+DATA(net_amount)   = CONV ty_amount( '100.10' ).
+DATA(tax_amount)   = CONV ty_amount( net_amount * '0.19' ).
+DATA(gross_amount) = net_amount + tax_amount.
+```
+In CDS and RAP, declare amounts with the released currency-amount types and annotate the currency reference (`@Semantics.amount.currencyCode`) instead of defining your own.
+**Avoid**:
+```abap
+DATA net_amount   TYPE f VALUE '100.10'.
+DATA gross_amount TYPE f.
+gross_amount = net_amount * '1.19'.   " 119.18999999999999…
+```
+**ATC**: none dedicated — flag every `TYPE f` that holds a monetary or quantity value during review
+
+---
+
+## RULE: prefer-rtti-classes-over-describe-field
+**Why**: `DESCRIBE FIELD` returns one attribute per statement into separate variables and cannot describe structures, tables, or references in a uniform way. The RTTI classes return one typed object that answers every question and works for any data object.
+**Do**:
+```abap
+DATA(type_descr) = cl_abap_typedescr=>describe_by_data( value ).
+
+IF type_descr->kind = cl_abap_typedescr=>kind_struct.
+  DATA(components) = CAST cl_abap_structdescr( type_descr )->get_components( ).
+ENDIF.
+```
+**Avoid**:
+```abap
+DATA: field_type TYPE c LENGTH 1,
+      field_len  TYPE i.
+DESCRIBE FIELD value TYPE field_type LENGTH field_len IN CHARACTER MODE.
+```
+**ATC**: none dedicated — verify the class is released (C1) on your target system before use
+
+---
+
+## RULE: one-exception-class-per-concern-with-context
+**Why**: A single catch-all exception class with a free-text message forces callers to parse strings to decide what to do. One class per failure concern lets callers catch exactly what they can handle, and typed attributes carry the context (which order, which field) without string parsing.
+**Do**:
+```abap
+CLASS zcx_order_blocked DEFINITION PUBLIC
+  INHERITING FROM cx_static_check FINAL CREATE PUBLIC.
+  PUBLIC SECTION.
+    INTERFACES if_t100_message.
+    DATA order_id TYPE i_salesorder-salesorder READ-ONLY.
+    METHODS constructor
+      IMPORTING textid   LIKE if_t100_message=>t100key OPTIONAL
+                previous LIKE previous                 OPTIONAL
+                order_id TYPE i_salesorder-salesorder  OPTIONAL.
+ENDCLASS.
+
+CLASS zcx_order_blocked IMPLEMENTATION.
+  METHOD constructor.
+    super->constructor( previous = previous ).
+    me->order_id = order_id.
+    CLEAR me->textid.
+    IF textid IS INITIAL.
+      if_t100_message~t100key = if_t100_message=>default_textid.
+    ELSE.
+      if_t100_message~t100key = textid.
+    ENDIF.
+  ENDMETHOD.
+ENDCLASS.
+
+" Caller can react to the concern and read the context
+TRY.
+    processor->release( order_id ).
+  CATCH zcx_order_blocked INTO DATA(blocked).
+    log->add( |Order { blocked->order_id } is blocked| ).
+ENDTRY.
+```
+**Avoid**:
+```abap
+" One class for everything; the reason exists only as text
+RAISE EXCEPTION TYPE zcx_error
+  EXPORTING text = |Order { order_id } is blocked|.
+```
+**ATC**: none dedicated — see also `class-based-exceptions-not-sy-subrc` and `catch-specific-exceptions-not-cx-root`

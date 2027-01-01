@@ -35,7 +35,7 @@ Run `claude plugin details clean-abap` to see live numbers. As of v0.2.2:
 | `/clean-abap:review` on-invoke | ~970 tok |
 | `/clean-abap:refactor` on-invoke | ~1.3k tok |
 
-The 15-rule CLAUDE.md (~13 KB) is **not** always-on — each skill reads it explicitly when invoked.
+The 20-rule CLAUDE.md (~19 KB) is **not** always-on — each skill reads it explicitly when invoked.
 
 ## MCP capability note
 
@@ -52,7 +52,7 @@ See the top-level [README — Tool routing](../README.md#tool-routing--official-
 ```
 clean-abap/
 ├── .claude-plugin/plugin.json     # manifest (name, version, license)
-├── CLAUDE.md                      # 15-rule Clean ABAP rule set
+├── CLAUDE.md                      # 20-rule Clean ABAP rule set
 ├── README.md                      # this file
 ├── review/SKILL.md                # /clean-abap:review
 └── refactor/SKILL.md              # /clean-abap:refactor
