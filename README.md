@@ -31,13 +31,14 @@ Universal Clean ABAP rules plus two skills (the rules in `RULES.md` are read by 
 - **`/clean-abap:refactor`** — refactor to Clean ABAP style in deterministic passes, behavior-preserving, asks before writing back
 
 ### `abap-cloud-rap`
-ABAP Cloud / RAP rules plus five skills (rules read on invocation, as above):
+ABAP Cloud / RAP rules plus six skills (rules read on invocation, as above):
 
 - **`/abap-cloud-rap:rap-bo-design`** — design a complete RAP business object end-to-end; drives the SAP ADT MCP `x-ui-service` / `ui-service` / `webapi-service` generators
 - **`/abap-cloud-rap:rap-bo-tests`** — generate a paste-ready ABAP Unit test class (with CDS test doubles) from a BDEF, one positive and one negative test per validation
 - **`/abap-cloud-rap:cds-view-design`** — design or review CDS view entities: layering, associations and cardinality, access control (DCL), currency and unit references
 - **`/abap-cloud-rap:atc-remediation`** — walk ATC violations methodically, grouped by category, refuses pseudo-comment suppressions by default
 - **`/abap-cloud-rap:clean-core-check`** — audit objects for clean core compliance (released APIs, no SAP table reads, no classic constructs, no SAP-standard modifications)
+- **`/abap-cloud-rap:bugfix`** — from a short dump, error message or wrong result to a user-confirmed cause, a failing ABAP Unit test and the smallest fix; reads dumps through ARC-1 and keeps business data out of the AI context
 
 Each plugin is **independent** — install either or both. They do not load each other's rules at runtime; the layering is conceptual, not enforced by Claude Code. If you want Clean ABAP rules applied to a Cloud/RAP skill invocation, install both plugins and reference the Clean ABAP plugin's behaviour explicitly.
 
@@ -108,7 +109,7 @@ Verify:
 claude plugin list
 ```
 
-You should see both plugins listed. The six skills auto-register and become invokable as `/clean-abap:review`, `/clean-abap:refactor`, `/abap-cloud-rap:rap-bo-design`, `/abap-cloud-rap:rap-bo-tests`, `/abap-cloud-rap:atc-remediation`, `/abap-cloud-rap:clean-core-check`.
+You should see both plugins listed. The seven skills auto-register and become invokable as `/clean-abap:review`, `/clean-abap:refactor`, `/abap-cloud-rap:rap-bo-design`, `/abap-cloud-rap:rap-bo-tests`, `/abap-cloud-rap:cds-view-design`, `/abap-cloud-rap:atc-remediation`, `/abap-cloud-rap:clean-core-check`, `/abap-cloud-rap:bugfix`.
 
 ### Important — MCP tool timeout
 
@@ -171,7 +172,7 @@ abap-agent-skills/
 │   ├── plugin.json
 │   ├── .claude-plugin/plugin.json
 │   ├── RULES.md                       # RAP / ABAP Cloud overlay rule set (single source)
-│   └── skills/{rap-bo-design,rap-bo-tests,atc-remediation,clean-core-check}/
+│   └── skills/{rap-bo-design,rap-bo-tests,cds-view-design,atc-remediation,clean-core-check,bugfix}/
 ├── scripts/
 │   ├── sync_skills.py                 # copy RULES.md into skills, validate against the specs
 │   └── build_portable.py              # render rules + skills for Copilot, Cursor, AGENTS.md readers
@@ -215,7 +216,7 @@ Notes worth knowing before you rely on this:
 - **ARC-1 is bound to one system** with no destination selector. If you work against several systems, only the official server can switch.
 - **ARC-1 writes are opt-in and self-declaring.** They are gated behind server-side flags (`SAP_ALLOW_WRITES`, `SAP_ALLOWED_PACKAGES`, `SAP_ALLOW_TRANSPORT_WRITES`). The gating is observable: when write scope is off, the mutating actions are **absent from each tool's `action` enum**. The skills check that before promising a write.
 - **A successful ARC-1 write means "lint passed", not "this compiles."** `SAPWrite` blocks on abaplint errors by default (`SAP_LINT_BEFORE_WRITE`, `FUNC` excluded), and can additionally run SAP's server-side syntax check (`SAP_CHECK_BEFORE_WRITE`) — advisory by design, because intermediate writes in a multi-object sequence legitimately fail to compile until their dependencies land. Activation is the real gate, so the skills read the object back after writing and confirm `SAPRead type=INACTIVE_OBJECTS` is clear after activating.
-- **No server is strictly required.** With nothing connected, all five skills still work on pasted source. They will never fabricate source, findings, or object names.
+- **No server is strictly required.** With nothing connected, all the skills still work on pasted source. They will never fabricate source, findings, or object names.
 
 ---
 
@@ -228,6 +229,10 @@ Contributions are very welcome. The bar is **high quality, opinionated, enforced
 ## License
 
 Apache 2.0 — see `LICENSE`. The Clean ABAP rules in `clean-abap/RULES.md` are adapted from the [SAP Clean ABAP styleguide](https://github.com/SAP/styleguides) (© SAP SE, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)) and changed; see the attribution in that file.
+
+## Credits
+
+The `bugfix` skill and the rule `no-business-data-in-the-ai-context` were inspired by the workflow skills in [marian-kamenistak/sap-ai-skills](https://github.com/marian-kamenistak/sap-ai-skills) (MIT), which cover the ABAP development cycle from ticket to transport for classic ABAP systems. The text here is written for ABAP Cloud and ARC-1 and does not copy theirs.
 
 ## Author
 

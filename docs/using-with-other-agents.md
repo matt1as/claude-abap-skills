@@ -64,6 +64,7 @@ Each `SKILL.md` becomes a `.github/prompts/<name>.prompt.md`. Copilot's prompt n
 | `/abap-cloud-rap:rap-bo-design` | `.github/prompts/rap-bo-design.prompt.md` | `/rap-bo-design` |
 | `/abap-cloud-rap:atc-remediation` | `.github/prompts/atc-remediation.prompt.md` | `/atc-remediation` |
 | `/abap-cloud-rap:clean-core-check` | `.github/prompts/clean-core-check.prompt.md` | `/clean-core-check` |
+| `/abap-cloud-rap:bugfix` | `.github/prompts/bugfix.prompt.md` | `/bugfix` |
 
 For each: copy the body of the corresponding `SKILL.md` (drop the YAML frontmatter) into the prompt file. Re-target any references like `references/RULES.md` to point at the matching `.github/instructions/<plugin>.instructions.md` file.
 
