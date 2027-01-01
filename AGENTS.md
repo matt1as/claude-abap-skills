@@ -116,7 +116,7 @@ Always-on rules for tools that do not load skills (Copilot instructions, Cursor 
 
 Several rules in this library differ between **BTP ABAP Environment** and **S/4HANA on-prem in ABAP Cloud development model**. Examples:
 
-- BTP forbids some constructs (e.g. some `@AbapCatalog.sqlViewName` usage on interface views) that S/4HANA on-prem still allows
+- Some constructs are restricted on BTP but still allowed on S/4HANA on-prem in transitional cases (for example use of APIs released only for system-internal use); never assume the same release state on both
 - The set of released APIs differs between systems
 - Some ATC variants behave differently
 

@@ -31,10 +31,11 @@ Universal Clean ABAP rules plus two skills (the rules in `RULES.md` are read by 
 - **`/clean-abap:refactor`** — refactor to Clean ABAP style in deterministic passes, behavior-preserving, asks before writing back
 
 ### `abap-cloud-rap`
-ABAP Cloud / RAP rules plus four skills (rules read on invocation, as above):
+ABAP Cloud / RAP rules plus five skills (rules read on invocation, as above):
 
 - **`/abap-cloud-rap:rap-bo-design`** — design a complete RAP business object end-to-end; drives the SAP ADT MCP `x-ui-service` / `ui-service` / `webapi-service` generators
 - **`/abap-cloud-rap:rap-bo-tests`** — generate a paste-ready ABAP Unit test class (with CDS test doubles) from a BDEF, one positive and one negative test per validation
+- **`/abap-cloud-rap:cds-view-design`** — design or review CDS view entities: layering, associations and cardinality, access control (DCL), currency and unit references
 - **`/abap-cloud-rap:atc-remediation`** — walk ATC violations methodically, grouped by category, refuses pseudo-comment suppressions by default
 - **`/abap-cloud-rap:clean-core-check`** — audit objects for clean core compliance (released APIs, no SAP table reads, no classic constructs, no SAP-standard modifications)
 
