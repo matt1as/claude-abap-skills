@@ -8,31 +8,34 @@ When generating or reviewing ABAP, apply every rule below. When two rules appear
 
 ---
 
-## Tooling — official SAP ADT MCP first, ARC-1 as fallback
+## Tooling — ARC-1 MCP server first, official SAP ADT MCP as a supplement
 
-Two MCP servers may be connected at the same time, and the split between them is deliberate:
+Tool names below are the servers' own (`SAPRead`, …); your client may prefix them (for example `mcp__arc-1__SAPRead`).
 
-- **`abap-adt`** — the official SAP server shipped in `SAPSE.adt-vscode`. **Authoritative for anything that changes the system**, and for ATC. Its tools take a `destination` parameter; list them with `mcp__abap-adt__abap_list_destinations`.
-- **`arc-1`** — community server. **Authoritative for reading and searching**, which the official server does not offer at all. Bound to a single system — no destination selector. It can also write and activate when the operator has enabled write scope (`SAP_ALLOW_WRITES`), making it a genuine fallback for write-back too.
+- **[`ARC-1`](https://github.com/arc-mcp/arc-1)** — primary server, one system per instance. Reads, searches, analyses dependencies, runs diagnostics (syntax, ABAP Unit, ATC), lints, and — when the operator enables write scope — writes and activates.
+- **Official SAP ADT MCP (`abap-adt`, in `SAPSE.adt-vscode`)** — optional supplement, for a capability ARC-1 lacks in the session or as the write path when ARC-1 is read-only. It has no source-read or repository-search tool. Its tools take a `destination` parameter.
 
-**Selection rule: for each capability, call the primary tool. Fall back only when the primary is absent from the session or returns a hard error** (tool not found, "user was logged off", unauthorized). Say which server produced a result when it matters.
+**Selection rule: for each capability, call the ARC-1 tool. Fall back only when the ARC-1 tool or action is absent from the session or returns a hard error** (tool not found, logged off, unauthorized). Say which server produced a result when it matters. Never call an action that is not in the `action` enum you were given.
 
-**Detecting whether `arc-1` writes are enabled.** The gating is visible in the tool schema: when write scope is off, `SAPWrite` and `SAPActivate` are **not exposed at all**, and mutating actions are absent from the remaining tools' `action` enums (a read-only `SAPManage` has no `create_package`). Check what you actually have before promising a write-back. Note also that `SAP_ALLOWED_PACKAGES` (default `$TMP`) can refuse a write even when writes are enabled — that is a configuration limit to report, not something to retry around.
+**Detecting whether ARC-1 writes are enabled.** ARC-1 is read-only by default and the gating is observable: when write scope is off, `SAPActivate` is not offered and mutating actions are absent from the `action` enums (a read-only `SAPManage` has no `create_package`). Check what you have before promising a write-back. `SAP_ALLOWED_PACKAGES` (default `$TMP`) can still refuse a write on a `Z*`/`Y*` object even when writes are on — a configuration limit to report, not to retry around.
 
-| Capability | Primary | Fallback |
+| Capability | Primary (ARC-1) | Fallback |
 |---|---|---|
-| Read object source | `arc-1` `SAPRead` (for a class, prefer `method="*"` then `method="NAME"`, or `grep=`) | ask the user to paste from ADT |
-| Search repository, list a package | `arc-1` `SAPSearch`, `SAPRead type=DEVC` | ask the user |
-| Callers / where-used before a signature change | `arc-1` `SAPNavigate action="references"`, `SAPContext` | ask the user |
-| Run ATC | `abap-adt` `abap_atc_run` + `abap_atc_get_result` | `arc-1` `SAPDiagnose action="atc"` |
-| Run ABAP Unit (regression proof after refactor) | `abap-adt` `abap_run_unit_tests` | `arc-1` `SAPDiagnose action="unittest"` |
-| Syntax-check refactored source before write-back | `arc-1` `SAPDiagnose action="syntax"` (pass `source` for a dry run — safe here, since a refactor touches one object with no pending dependencies) | write, then activate and read the error |
-| Write source back / activate | `abap-adt` (`abap_creation-*`, `abap_activate_objects`) | `arc-1` `SAPWrite` + `SAPActivate` when write scope is enabled — read back and activate after; otherwise hand the diff to the user to paste in ADT |
-| Local lint / pretty-print | `arc-1` `SAPLint` | none |
+| Read object source | `SAPRead` (classes: `method="*"` then `method="NAME"`, or `grep=`) | ask the user to paste it |
+| Search repository, list a package | `SAPSearch`, `SAPRead type=DEVC` | ask the user |
+| Callers / where-used before a signature change | `SAPNavigate action="references"`, `SAPContext action="usages"` | ask the user |
+| Run ATC | `SAPDiagnose action="atc"` | `abap-adt` `abap_atc_run` + `abap_atc_get_result` |
+| Run ABAP Unit (regression proof after refactor) | `SAPDiagnose action="unittest"` | `abap-adt` `abap_run_unit_tests` |
+| Syntax-check refactored source before write-back | `SAPDiagnose action="syntax"` with `source` (a true dry run — safe here, since a refactor touches one object with no pending dependencies) | write, then activate and read the error |
+| Write source back | `SAPWrite` (`update`, `edit_method`, …) when write scope is on | `abap-adt` `abap_creation-*`; otherwise hand the diff to the user to paste in ADT |
+| Activate | `SAPActivate`; then confirm `SAPRead type=INACTIVE_OBJECTS` is clear | `abap-adt` `abap_activate_objects` |
+| Local lint / pretty-print | `SAPLint` | none |
 
-**This table is an observation, not a contract.** It reflects `SAPSE.adt-vscode` **1.1.1** (verified 2026-08) and a contemporaneous `arc-1`. Both servers gain tools over time. If the live tool list disagrees with this table — a capability listed here as missing turns out to be present, or an action is gone — **trust the live list**, use the primary you actually have, and say that the table is out of date. Never skip a primary because this document says it lacks something.
+**This table is an observation, not a contract** (ARC-1 tool reference; `SAPSE.adt-vscode` 1.1.1, verified 2026-08). If the live tool list disagrees, **trust the live list** and say the table is out of date.
 
-If **neither** server is connected, both skills still work on **pasted** source. Never invent source or findings.
+**A successful `SAPWrite` means "lint passed", never "this compiles".** abaplint blocks on errors (default on; not for `FUNC`); SAP's server-side syntax check is off by default and advisory. Activation is the real gate: read the object back, activate, and confirm `INACTIVE_OBJECTS` is clear.
+
+If no server is connected, both skills still work on **pasted** source. Never invent source or findings.
 
 ---
 

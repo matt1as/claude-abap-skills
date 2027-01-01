@@ -41,11 +41,11 @@ The 15-rule CLAUDE.md (~13 KB) is **not** always-on — each skill reads it expl
 
 These skills route **per capability**, not per server. The routing table lives in this plugin's `CLAUDE.md` under `## Tooling`; the short version:
 
-- **Reading source and searching the repository** → a read-capable MCP such as [ARC-1](https://github.com/arc-mcp/arc-1) (`SAPRead`, `SAPSearch`, `SAPNavigate`). The official `SAPSE.adt-vscode` MCP exposes neither.
-- **Writing back, activating, running ABAP Unit, running ATC** → the official `SAPSE.adt-vscode` MCP, falling back to ARC-1 where its write scope is enabled.
+- **Reading, searching, ABAP Unit, ATC, syntax check** → [ARC-1](https://github.com/arc-mcp/arc-1) (`SAPRead`, `SAPSearch`, `SAPNavigate`, `SAPDiagnose`). The official `SAPSE.adt-vscode` MCP exposes no read or search tool; it can supplement ATC and ABAP Unit.
+- **Writing back and activating** → ARC-1 `SAPWrite` + `SAPActivate` where its write scope is enabled, otherwise the official `SAPSE.adt-vscode` MCP.
 - **Neither connected** → paste the source inline from ADT. Both skills still work; `refactor` then hands you the diff instead of writing it.
 
-See the top-level [README — Tool routing](../README.md#tool-routing--official-mcp-first-arc-1-as-fallback).
+See the top-level [README — Tool routing](../README.md#tool-routing--arc-1-first-official-adt-mcp-as-a-supplement).
 
 ## Files in this plugin
 

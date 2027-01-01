@@ -45,11 +45,11 @@ The 15-rule CLAUDE.md (~26 KB) is **not** always-on — each skill reads it expl
 
 These skills route **per capability**, not per server. The full routing table lives in this plugin's `CLAUDE.md` under `## Tooling`, and each SKILL.md repeats the slice it needs. The short version:
 
-- **Official `SAPSE.adt-vscode` MCP** — everything that changes the system (`abap_creation-*`, `abap_generators-*`, `abap_activate_objects`, `abap_transport-*`), plus **ATC** (`abap_atc_run` / `abap_atc_get_result`) and its quick-fix tools. This is what `rap-bo-design` drives end-to-end.
-- **A read-capable MCP such as [ARC-1](https://github.com/arc-mcp/arc-1)** — object source reads, repository search, package listing, dependency/impact analysis, API release state (`SAPRead type=API_STATE`), ATC variant discovery. The official server exposes none of these, so `clean-core-check` and the post-generation review in `rap-bo-design` depend on it for live (rather than pasted) input. It also backstops ATC via `SAPDiagnose action="atc"` when the official server's session has expired, and — where its write scope is enabled — backstops object creation and activation too. The RAP **generators** have no fallback: only the official server ships them.
+- **[ARC-1](https://github.com/arc-mcp/arc-1)** (primary) — object source reads, repository search, package listing, dependency/impact analysis, API release state (`SAPRead type=API_STATE`), syntax check, ABAP Unit, ATC and quick fixes (`SAPDiagnose`), and — where its write scope is enabled — object creation, activation, the RAP service generator (`SAPWrite action="generate"`), service-binding publish and transports. This is what `rap-bo-design` drives end-to-end, and what `clean-core-check` needs for live (rather than pasted) input.
+- **Official `SAPSE.adt-vscode` MCP** (optional supplement) — `abap_creation-*`, `abap_generators-*` (including `x-ui-service`, which also creates the table), `abap_activate_objects`, `abap_transport-*`, ATC (`abap_atc_run` / `abap_atc_get_result`) and quick-fix tools. Use it when ARC-1 is read-only or lacks a capability. It has no source-read or search tool.
 - **Neither connected** — every skill still runs on pasted source and pasted ATC output. None of them will fabricate findings.
 
-See the top-level [README — Tool routing](../README.md#tool-routing--official-mcp-first-arc-1-as-fallback).
+See the top-level [README — Tool routing](../README.md#tool-routing--arc-1-first-official-adt-mcp-as-a-supplement).
 
 ### `MCP_TIMEOUT`
 

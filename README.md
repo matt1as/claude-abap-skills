@@ -18,7 +18,7 @@ This is **not** an MCP server. There is no system connector code here. All syste
 | [ARC-1](https://github.com/arc-mcp/arc-1) (community MCP, optional) | **Eyes** — read source, search the repository, dependency/where-used analysis, API release state; also a second pair of hands when its write scope is enabled |
 | `claude-abap-skills` (this repo)           | **Brain** — what to write, what to avoid, how to structure RAP, how to review |
 
-The skills route **per capability**: the official server first for anything that changes the system and for ATC, ARC-1 for everything read-shaped (which the official server does not offer at all), pasted source when neither is connected. See "Tool routing" below.
+The skills route **per capability**: ARC-1 first for everything it offers (read, search, diagnostics, ATC, and writes when its write scope is on), the official ADT server as an optional supplement, pasted source when neither is connected. See "Tool routing" below.
 
 ---
 
@@ -165,37 +165,36 @@ claude-abap-skills/
 
 ---
 
-## Tool routing — official MCP first, ARC-1 as fallback
+## Tool routing — ARC-1 first, official ADT MCP as a supplement
 
-The official `SAPSE.adt-vscode` MCP is **creation-focused**: strong at bootstrapping and changing a system, and it now ships ATC — but it still has no way to *read* an existing object or *search* the repository. ARC-1 is the mirror image: rich reads, gated writes.
+The skills are built around the [ARC-1](https://github.com/arc-mcp/arc-1) MCP server, which covers the whole loop: read, search, dependency analysis, syntax check, ABAP Unit, ATC, quick fixes, lint — and, when its write scope is enabled, create/write/activate, RAP generation, service-binding publish, and transports. The official `SAPSE.adt-vscode` MCP is an optional supplement: it takes a `destination` (multi-system), has ATC, its own generators and quick-fix tools, but no way to *read* an existing object or *search* the repository.
 
-So the skills do not pick a server; they pick a server **per capability**:
+The skills pick a tool **per capability**, ARC-1 first:
 
-| Capability                              | Primary                                                     | Fallback                              |
+| Capability                              | Primary (ARC-1)                                             | Fallback                              |
 |-----------------------------------------|-------------------------------------------------------------|---------------------------------------|
-| Read source of an existing object       | `arc-1` `SAPRead`                                           | paste from ADT                        |
-| Search repository / list a package      | `arc-1` `SAPSearch`, `SAPRead type=DEVC`                    | ask the user                          |
-| Dependencies, where-used, CDS impact    | `arc-1` `SAPContext`, `SAPNavigate`                         | ask the user                          |
-| Run ATC                                 | `abap-adt` `abap_atc_run` + `abap_atc_get_result`           | `arc-1` `SAPDiagnose action="atc"`    |
-| ATC quick fixes                         | `abap-adt` deterministic quickfixes / AI fix                | `arc-1` `SAPDiagnose` quickfix        |
-| List ATC check variants                 | `arc-1` `SAPDiagnose action="atc_variants"`                 | ask the user                          |
-| Run ABAP Unit                           | `abap-adt` `abap_run_unit_tests`                            | `arc-1` `SAPDiagnose action="unittest"` |
-| Syntax-check existing / draft source    | `arc-1` `SAPDiagnose action="syntax"`                       | activate and read the error           |
-| Generate a full RAP stack                | `abap-adt` `abap_generators-*`                              | none — only SAP ships the generators  |
-| Create objects, write source, activate  | `abap-adt` (`abap_creation-*`, `abap_activate_objects`)     | `arc-1` `SAPWrite` + `SAPActivate`, when write scope is on |
-| Transports                              | `abap-adt` `abap_transport-*`                               | `arc-1` `SAPTransport`                |
-| API release contract (C0–C4)            | read `arc-1` `SAPRead type=API_STATE` / set `SAPManage action="set_api_state"` | ADT |
+| Read source of an existing object       | `SAPRead`                                                   | paste from ADT                        |
+| Search repository / list a package      | `SAPSearch`, `SAPRead type=DEVC`                            | ask the user                          |
+| Dependencies, where-used, CDS impact    | `SAPContext`, `SAPNavigate`                                 | ask the user                          |
+| Syntax-check existing / draft source    | `SAPDiagnose action="syntax"`                               | activate and read the error           |
+| Run ATC, list variants                  | `SAPDiagnose action="atc"` / `"atc_variants"`               | `abap-adt` `abap_atc_run` + `abap_atc_get_result` |
+| ATC quick fixes                         | `SAPDiagnose action="quickfix"` → `"apply_quickfix"`        | `abap-adt` deterministic quickfixes / AI fix |
+| Run ABAP Unit                           | `SAPDiagnose action="unittest"`                             | `abap-adt` `abap_run_unit_tests`      |
+| Generate a full RAP stack               | `SAPWrite action="generate"` (`dryRun=true` first)          | `abap-adt` `abap_generators-*`        |
+| Create objects, write source, activate  | `SAPWrite` + `SAPActivate` (when write scope is on)         | `abap-adt` (`abap_creation-*`, `abap_activate_objects`) |
+| Publish a service binding               | `SAPActivate action="publish_srvb"`                         | publish in ADT                        |
+| Transports                              | `SAPTransport`                                              | `abap-adt` `abap_transport-*`         |
+| API release contract (C0–C4)            | read `SAPRead type=API_STATE` / set `SAPManage action="set_api_state"` | ADT                |
+| Local lint / pretty-print               | `SAPLint`                                                   | none                                  |
 
-**This table is an observation, not a contract.** It reflects `SAPSE.adt-vscode` **1.1.1** (verified 2026-08) and a contemporaneous ARC-1 — notably, 1.1.1 ships ATC, which earlier versions did not. Both servers gain tools over time, so the skills key off *"is this tool present in the session"*, never off a version number. If the live tool list disagrees with this table, the live list wins.
+**This table is an observation, not a contract.** It reflects ARC-1's published tool reference and `SAPSE.adt-vscode` **1.1.1** (verified 2026-08). Both servers gain tools over time, so the skills key off *"is this tool and action present in the session"*, never off a version number. If the live tool list disagrees with this table, the live list wins.
 
 Notes worth knowing before you rely on this:
 
-- **Official-MCP tools take a `destination`**; ARC-1 is bound to one system with no selector. If you work against several systems, only the official server can switch.
-- **ARC-1 writes are opt-in and self-declaring.** They are gated behind server-side flags (`SAP_ALLOW_WRITES` and friends). The gating is observable rather than guessable: when write scope is off, the mutating actions are simply **absent from each tool's `action` enum**. The skills check that before promising a write.
-- **A successful ARC-1 write means "lint passed", not "this compiles."** `SAPWrite` blocks on abaplint errors by default (`SAP_LINT_BEFORE_WRITE`, `FUNC` excluded), and can additionally run SAP's server-side syntax check (`SAP_CHECK_BEFORE_WRITE`) — but that one is advisory by design, because intermediate writes in a multi-object sequence legitimately fail to compile until their dependencies land. Activation is the real gate, so the skills read the object back after writing and confirm `SAPRead type=INACTIVE_OBJECTS` is clear after activating.
-- **Neither server is required.** With nothing connected, all five skills still work on pasted source. They will never fabricate source, findings, or object names.
-
-ARC-1 is optional and community-maintained — install it only if you want the read/search half. See [`arc-mcp/arc-1`](https://github.com/arc-mcp/arc-1).
+- **ARC-1 is bound to one system** with no destination selector. If you work against several systems, only the official server can switch.
+- **ARC-1 writes are opt-in and self-declaring.** They are gated behind server-side flags (`SAP_ALLOW_WRITES`, `SAP_ALLOWED_PACKAGES`, `SAP_ALLOW_TRANSPORT_WRITES`). The gating is observable: when write scope is off, the mutating actions are **absent from each tool's `action` enum**. The skills check that before promising a write.
+- **A successful ARC-1 write means "lint passed", not "this compiles."** `SAPWrite` blocks on abaplint errors by default (`SAP_LINT_BEFORE_WRITE`, `FUNC` excluded), and can additionally run SAP's server-side syntax check (`SAP_CHECK_BEFORE_WRITE`) — advisory by design, because intermediate writes in a multi-object sequence legitimately fail to compile until their dependencies land. Activation is the real gate, so the skills read the object back after writing and confirm `SAPRead type=INACTIVE_OBJECTS` is clear after activating.
+- **No server is strictly required.** With nothing connected, all five skills still work on pasted source. They will never fabricate source, findings, or object names.
 
 ---
 

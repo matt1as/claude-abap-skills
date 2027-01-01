@@ -16,26 +16,26 @@ You are refactoring ABAP source code to bring it into compliance with the Clean 
 
 Accept any of the following. If nothing is provided, ask which target the user wants.
 
-- An ABAP object name — read it with `arc-1` `SAPRead`
-- A package name — enumerate with `arc-1` `SAPRead type=DEVC`, then refactor object by object, never as a single bulk change
+- An ABAP object name — read it with `SAPRead`
+- A package name — enumerate with `SAPRead type=DEVC`, then refactor object by object, never as a single bulk change
 - A code block pasted into the conversation — always works, and is the only path when no read-capable server is connected
 
 **Tool routing.** Read the `## Tooling` section in `../CLAUDE.md` before the first tool call. The two halves of this skill land on different servers:
 
 | Step | Primary | Fallback |
 |---|---|---|
-| Read the source | `arc-1` `SAPRead` | ask the user to paste it |
-| Find callers before touching a signature | `arc-1` `SAPNavigate action="references"` | ask the user; if unknown, skip the change |
-| Dry-run the refactored source | `arc-1` `SAPDiagnose action="syntax"` with `source` — validates without writing | skip, and rely on activation |
-| Write back and activate | `abap-adt` `abap_creation-create_object`, `abap_activate_objects` | `arc-1` `SAPWrite` + `SAPActivate` when write scope is enabled; otherwise hand the diff to the user to paste in ADT |
-| Prove behaviour is preserved | `abap-adt` `abap_run_unit_tests` | `arc-1` `SAPDiagnose action="unittest"` |
+| Read the source | `SAPRead` | ask the user to paste it |
+| Find callers before touching a signature | `SAPNavigate action="references"` (or `SAPContext action="usages"`) | ask the user; if unknown, skip the change |
+| Dry-run the refactored source | `SAPDiagnose action="syntax"` with `source` — validates without writing | skip, and rely on activation |
+| Write back and activate | `SAPWrite` (`update` / `edit_method`) + `SAPActivate` when write scope is enabled | `abap-adt` `abap_creation-create_object`, `abap_activate_objects`; otherwise hand the diff to the user to paste in ADT |
+| Prove behaviour is preserved | `SAPDiagnose action="unittest"` | `abap-adt` `abap_run_unit_tests` |
 
 If only `arc-1` is connected, check whether its write actions are actually enabled before promising a write-back — when write scope is off, the mutating actions are absent from the tool's `action` enum. If they are absent, the refactor is **read-only**: produce the diff and hand it to the user. If they are present, write through `arc-1`, then **read the object back with `SAPRead` and confirm it matches the diff you showed**, and run `SAPActivate`. A successful `SAPWrite` means abaplint passed, not that the object compiles — activation is the real gate.
 
 ## Procedure
 
 1. **Load the rule set.** Read every `## RULE:` block in `../CLAUDE.md`. Those are the only refactoring targets.
-2. **Get the source.** If pasted inline, use it. If an object name was given, read it with `arc-1` `SAPRead`. If no read-capable server is connected, ask the user to paste it from ADT.
+2. **Get the source.** If pasted inline, use it. If an object name was given, read it with `SAPRead`. If no read-capable server is connected, ask the user to paste it from ADT.
 3. **Run the review first.** Internally, perform the same analysis as `/clean-abap:review`. Use the prioritised list as your refactor plan.
 4. **Refactor in passes**, in this order. Do not skip ahead:
    1. **Naming pass** — apply `use-problem-domain-names`, `no-magic-numbers-or-literals`
@@ -46,8 +46,8 @@ If only `arc-1` is connected, check whether its write actions are actually enabl
    6. **Class shape pass** — apply `final-classes-and-private-members-by-default`, `prefer-new-over-create-object`
 5. **Preserve behaviour.** After every pass, mentally diff the program logic. If you cannot prove a change is behaviour-preserving (e.g. a refactor would change exception types caught upstream, would change SELECT result order, would alter authority checks), **stop and ask** instead of guessing.
 6. **Show the diff before writing back.** Produce a per-method or per-section before/after diff. Annotate every change with the rule name that motivated it. Syntax-check the result first with `arc-1` `SAPDiagnose action="syntax"` (passing `source`) — it validates the new source without writing anything, so a broken refactor never reaches the system.
-7. **Ask for confirmation before writing back.** Explicit confirmation per object — not a blanket yes for a package. Write via the official `abap-adt` server (or `arc-1` `SAPWrite` if that is the only one enabled), then activate and confirm the object activated cleanly. When writing through `arc-1`, read the object back afterwards and confirm it matches the diff you showed.
-8. **Re-run the object's ABAP Unit tests after activation** (`abap-adt` `abap_run_unit_tests`, fallback `arc-1` `SAPDiagnose action="unittest"`). A behaviour-preserving refactor with no test evidence is a claim, not a proof — if the object has no tests, say so in the report.
+7. **Ask for confirmation before writing back.** Explicit confirmation per object — not a blanket yes for a package. Write via ARC-1 `SAPWrite` (or the official `abap-adt` server if ARC-1 is read-only), then activate and confirm the object activated cleanly. Read the object back afterwards and confirm it matches the diff you showed, and check `SAPRead type=INACTIVE_OBJECTS` is clear.
+8. **Re-run the object's ABAP Unit tests after activation** (`SAPDiagnose action="unittest"`, fallback `abap-adt` `abap_run_unit_tests`). A behaviour-preserving refactor with no test evidence is a claim, not a proof — if the object has no tests, say so in the report.
 
 ## Behaviour preservation — non-negotiable
 
@@ -99,11 +99,11 @@ If a Clean ABAP rule appears to require one of the above, **flag it** in the rep
 <rule-name> at <location> — <one-line reason it would have changed behaviour>
 
 ## Verification
-- Syntax check (arc-1 SAPDiagnose): pass / fail / not run
+- Syntax check (SAPDiagnose): pass / fail / not run
 - ABAP Unit after activation: N passed, N failed / object has no tests / not run
 
 ## Confirmation
-Write these changes back to <OBJECT NAME> via <abap-adt | arc-1>? (yes / no / per-method)
+Write these changes back to <OBJECT NAME> via <arc-1 | abap-adt>? (yes / no / per-method)
 ```
 
 ## Hard rules for this command

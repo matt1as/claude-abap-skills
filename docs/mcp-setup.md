@@ -309,8 +309,8 @@ Two things to understand before installing it:
   selector. The official server keeps the multi-destination story.
 - ARC-1 **write** actions are gated behind server-side environment flags
   (`SAP_ALLOW_WRITES`, `SAP_ALLOW_TRANSPORT_WRITES`, `SAP_ALLOW_GIT_WRITES`).
-  The skills route writes to the official server first and fall back to ARC-1
-  only when its write scope is actually enabled.
+  The skills use ARC-1 first and check that its write scope is actually
+  enabled; when it is read-only they fall back to the official server for writes.
 
 ### Checking whether ARC-1 writes are enabled
 
