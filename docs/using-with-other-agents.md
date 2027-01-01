@@ -2,13 +2,13 @@
 
 This repo's rules are packaged as Claude Code plugins (see [README](../README.md)), but the rule content is plain prose — it works in any AI coding agent. This doc shows the manual wiring for **GitHub Copilot** in VS Code and **Cursor**. For agents that only read a workspace `AGENTS.md` (Aider, Codex CLI, …), use [`templates/AGENTS.md`](../templates/AGENTS.md) directly.
 
-The repo itself stays a Claude Code plugin source — there is no build pipeline that emits Copilot/Cursor files. You copy what you need into your ABAP project workspace.
+**Fastest route:** `python3 scripts/build_portable.py --target all --out <your-abap-project>` writes everything below for you (`--target agents|copilot|cursor` for one tool). It reads the same rule and skill files the Claude Code plugins use, so the output never drifts from them, and it rewrites each skill's rule-file reference to the generated path. The manual steps in this doc describe what the script produces, for anyone who wants to hand-wire it.
 
 ## What's portable, what's not
 
 | Layer | Claude Code | Copilot (VS Code) | Cursor | AGENTS.md-only |
 |---|---|---|---|---|
-| Rule content (30 rules in the two `CLAUDE.md` files) | `CLAUDE.md` per plugin | `.github/instructions/*.instructions.md` | `.cursor/rules/*.mdc` | `AGENTS.md` |
+| Rule content (the two plugin rule files) | `CLAUDE.md` per plugin | `.github/instructions/*.instructions.md` | `.cursor/rules/*.mdc` | `AGENTS.md` |
 | Path-scoped (only ABAP files) | implicit | `applyTo:` frontmatter | `globs:` frontmatter | workspace-wide only |
 | Slash commands | namespaced (`/plugin:skill`) | flat (`*.prompt.md`) | none (ambient rules only) | none |
 | Procedural multi-step skills (e.g. `rap-bo-design`) | first-class | works via prompt files | weaker — relies on ambient rules | not available |
@@ -109,10 +109,10 @@ Functional but loses the explicit slash-command UX. The procedural skills — `r
 
 ## AGENTS.md-only agents (Aider, Codex CLI, …)
 
-Drop [`templates/AGENTS.md`](../templates/AGENTS.md) at the workspace root. For the full per-plugin rules, append the contents of `clean-abap/CLAUDE.md` and `abap-cloud-rap/CLAUDE.md` to the relevant section of `AGENTS.md`, or reference them inline in the agent's chat. No slash-command equivalent.
+Run `python3 scripts/build_portable.py --target agents --out <your-abap-project>`. It writes a small `AGENTS.md` (Codex CLI only loads ~32 KiB of project instructions, so the full rules are not inlined) and puts the rule sets and task procedures in `.abap-rules/`, which `AGENTS.md` points the agent to. No slash-command equivalent; ask for a procedure by name. The script will not overwrite existing files without `--force`.
 
 ---
 
-## What's next
+## Adding another agent
 
-If you adopt a non-Claude-Code agent as your primary and find the manual sync painful, the next step is a generator: single source of truth in this repo's `CLAUDE.md` / `SKILL.md` files, a build script emits Copilot prompts, Cursor rules, and a populated `AGENTS.md`. Not in this repo today — open an issue if you want to drive it.
+Add a `build_<agent>` function to `scripts/build_portable.py` that maps `rules[plugin]` and each skill's `body` to that agent's file layout, and register it in `main()`. Use `retarget()` so skill text points at the right rule file.

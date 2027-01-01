@@ -1,6 +1,6 @@
 # Contributing to claude-abap-skills
 
-Thank you for considering a contribution. This library exists to make Claude Code produce **production-grade modern ABAP** — that is the only goal. Every change should serve it.
+Thank you for considering a contribution. This library exists to make AI coding agents (Claude Code, Copilot, Cursor, …) produce **production-grade modern ABAP** — that is the only goal. Every change should serve it.
 
 ---
 
@@ -93,7 +93,7 @@ Edits that **weaken** a rule (make it vaguer, remove the example, broaden it int
 A new slash command must:
 
 - Have a single clear purpose stated in one sentence at the top of the file
-- Specify the inputs Claude should ask for if not provided
+- Specify the inputs the agent should ask for if not provided
 - Specify the output format
 - Explicitly defer system access to the MCP, never invent its own tooling
 - Apply the rules from the relevant `AGENTS.md` consistently

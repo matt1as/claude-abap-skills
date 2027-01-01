@@ -2,7 +2,7 @@
 
 **The official SAP ABAP MCP Server gives your AI coding agent hands. This library gives it a brain.**
 
-Two Claude Code plugins for modern ABAP development — SAP BTP ABAP Environment and S/4HANA on-prem in the ABAP Cloud development model. They live together in this repo but are independent — install either or both. An [`AGENTS.md` template](templates/AGENTS.md) is also provided for use with other AI coding agents (GitHub Copilot, Cursor, …).
+Two rule-set packages for modern ABAP development — SAP BTP ABAP Environment and S/4HANA on-prem in the ABAP Cloud development model. They work with **any AI coding agent**: install them as Claude Code plugins, or render them for GitHub Copilot, Cursor, and any tool that reads `AGENTS.md` with one script (see [Install](#install)). The two packages are independent — use either or both.
 
 ---
 
@@ -62,7 +62,7 @@ PRs adding content for unsupported scopes will be closed — see `CONTRIBUTING.m
 
 ## Prerequisites
 
-1. **[Claude Code](https://docs.claude.com/en/docs/claude-code)** installed
+1. An **AI coding agent** with MCP support — [Claude Code](https://docs.claude.com/en/docs/claude-code), GitHub Copilot in VS Code, Cursor, Codex CLI, …
 2. The **official SAP ABAP MCP Server**, distributed as part of the [`SAPSE.adt-vscode`](https://marketplace.visualstudio.com/items?itemName=SAPSE.adt-vscode) extension, installed and connected to your ABAP system. Enable it under VS Code settings: `adt.mcpServer.enabled: true`
 3. A target system: BTP ABAP Environment or S/4HANA on-prem in Cloud development model
 4. *Optional but recommended* — a read-capable MCP such as [ARC-1](https://github.com/arc-mcp/arc-1). Without one, the review, refactor, and clean-core-check skills can only work on source you paste in, because the official server cannot read existing objects.
@@ -72,6 +72,19 @@ See `docs/mcp-setup.md` for connection details.
 ---
 
 ## Install
+
+Pick the route that matches your agent. The rule content is identical in all of them.
+
+### Any agent — generate files for your workspace
+
+```bash
+git clone https://github.com/matt1as/claude-abap-skills
+python3 claude-abap-skills/scripts/build_portable.py --target all --out /path/to/your-abap-project
+```
+
+`--target` is `agents` (a small `AGENTS.md` plus `.abap-rules/` rule and procedure files), `copilot` (`.github/copilot-instructions.md`, path-scoped instructions, one prompt file per skill), `cursor` (`.cursor/rules/*.mdc`), or `all`. Stdlib Python only. It refuses to overwrite existing files unless you pass `--force`. Details: [docs/using-with-other-agents.md](docs/using-with-other-agents.md).
+
+### Claude Code — plugin marketplace
 
 Two commands. Both plugins, available in every Claude Code session.
 
@@ -92,9 +105,9 @@ claude plugin list
 
 You should see both plugins listed. The six skills auto-register and become invokable as `/clean-abap:review`, `/clean-abap:refactor`, `/abap-cloud-rap:rap-bo-design`, `/abap-cloud-rap:rap-bo-tests`, `/abap-cloud-rap:atc-remediation`, `/abap-cloud-rap:clean-core-check`.
 
-### Important — `MCP_TIMEOUT`
+### Important — MCP tool timeout
 
-The `rap-bo-design` skill drives the SAP ADT MCP's RAP generators, which routinely take 60–180 s for a multi-entity BO. Claude Code's default MCP tool timeout (~30 s) is shorter. Launch Claude Code with a longer timeout when generation is on the plan:
+The `rap-bo-design` skill drives the SAP ADT MCP's RAP generators, which routinely take 60–180 s for a multi-entity BO. Many MCP clients default to a ~30 s tool timeout, which is shorter; raise it to ~10 minutes in your client when generation is on the plan. In Claude Code:
 
 ```bash
 MCP_TIMEOUT=600000 claude   # 10 minutes — plenty of headroom
@@ -102,9 +115,9 @@ MCP_TIMEOUT=600000 claude   # 10 minutes — plenty of headroom
 
 ---
 
-## Workspace bootstrap for other AI coding agents — `AGENTS.md` template
+## Workspace bootstrap for any AI coding agent — `AGENTS.md` template
 
-The plugins are packaged for Claude Code, but the rule sets they enforce describe ABAP, not any specific agent. AI coding agents that read an `AGENTS.md` workspace bootstrap — GitHub Copilot in VS Code, Cursor, and others — can pick up the same guardrails.
+The rule sets describe ABAP, not any specific agent; `build_portable.py` already fills in this template for you. If you prefer to wire things by hand, AI coding agents that read an `AGENTS.md` workspace bootstrap — GitHub Copilot in VS Code, Cursor, and others — can pick up the same guardrails.
 
 [`templates/AGENTS.md`](templates/AGENTS.md) is a drop-in template for an ABAP project workspace. Copy it to the root of your ABAP project, fill in the placeholders (target system, package prefix, GitHub owner), and trim sections that don't apply.
 
@@ -156,9 +169,11 @@ claude-abap-skills/
 │   ├── rap-bo-tests/SKILL.md
 │   ├── atc-remediation/SKILL.md
 │   └── clean-core-check/SKILL.md
+├── scripts/build_portable.py          # renders rules + skills for Copilot, Cursor, AGENTS.md readers
 ├── templates/
 │   └── AGENTS.md                      # workspace bootstrap for any AI coding agent
 ├── docs/mcp-setup.md
+├── AGENTS.md                          # instructions for working on this repo (CLAUDE.md imports it)
 ├── CLAUDE.md
 ├── CONTRIBUTING.md
 ├── LICENSE
