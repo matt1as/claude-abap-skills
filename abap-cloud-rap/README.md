@@ -1,6 +1,6 @@
 # `abap-cloud-rap` plugin
 
-ABAP Cloud / RAP rules and three skills for Claude Code. One of two plugins in the [claude-abap-skills](../README.md) repo (the other is [`clean-abap`](../clean-abap/README.md) — independent).
+ABAP Cloud / RAP rules and four skills for Claude Code. One of two plugins in the [claude-abap-skills](../README.md) repo (the other is [`clean-abap`](../clean-abap/README.md) — independent).
 
 ```bash
 claude plugin install abap-cloud-rap@claude-abap-skills
@@ -18,6 +18,7 @@ Independent from the [`clean-abap`](../clean-abap/README.md) plugin — install 
 | Skill | Invoke when |
 |-------|-------------|
 | **`/abap-cloud-rap:rap-bo-design`** | The user asks to design, scaffold, generate, or create a new RAP BO, OData service, or Fiori UI service. Prefers the official SAP ADT MCP's `x-ui-service` / `ui-service` / `webapi-service` generators (creates the persistent table, draft table, CDS layers, BDEFs, behavior pool, access control, service def/binding, metadata extension in one call); falls back to hand-crafted CDS/BDEF skeletons when no generator fits. |
+| **`/abap-cloud-rap:rap-bo-tests`** | The user asks for unit tests, ABAP Unit, or test doubles for a RAP BO, behavior pool, or validation. Reads the BDEF and emits a paste-only local test class using `cl_cds_test_environment`, with a positive and negative test per validation. |
 | **`/abap-cloud-rap:atc-remediation`** | The user asks to fix, remediate, address, or triage ATC findings on an object, package, or transport. Groups findings by category, proposes a concrete fix per finding, refuses pseudo-comment suppressions by default. |
 | **`/abap-cloud-rap:clean-core-check`** | The user asks to audit clean core compliance, ABAP Cloud compatibility, released-API usage, or extension-point usage. Read-only. Distinguishes hard violations (never allowed in either system) from soft warnings (transitional in S/4HANA on-prem, hard in BTP). |
 
@@ -45,11 +46,11 @@ The 15-rule CLAUDE.md (~26 KB) is **not** always-on — each skill reads it expl
 
 These skills route **per capability**, not per server. The full routing table lives in this plugin's `CLAUDE.md` under `## Tooling`, and each SKILL.md repeats the slice it needs. The short version:
 
-- **Official `SAPSE.adt-vscode` MCP** — everything that changes the system (`abap_creation-*`, `abap_generators-*`, `abap_activate_objects`, `abap_transport-*`), plus **ATC** (`abap_atc_run` / `abap_atc_get_result`) and its quick-fix tools. This is what `rap-bo-design` drives end-to-end.
-- **A read-capable MCP such as [ARC-1](https://github.com/arc-mcp/arc-1)** — object source reads, repository search, package listing, dependency/impact analysis, API release state (`SAPRead type=API_STATE`), ATC variant discovery. The official server exposes none of these, so `clean-core-check` and the post-generation review in `rap-bo-design` depend on it for live (rather than pasted) input. It also backstops ATC via `SAPDiagnose action="atc"` when the official server's session has expired, and — where its write scope is enabled — backstops object creation and activation too. The RAP **generators** have no fallback: only the official server ships them.
+- **[ARC-1](https://github.com/arc-mcp/arc-1)** (primary) — object source reads, repository search, package listing, dependency/impact analysis, API release state (`SAPRead type=API_STATE`), syntax check, ABAP Unit, ATC and quick fixes (`SAPDiagnose`), and — where its write scope is enabled — object creation, activation, the RAP service generator (`SAPWrite action="generate"`), service-binding publish and transports. This is what `rap-bo-design` drives end-to-end, and what `clean-core-check` needs for live (rather than pasted) input.
+- **Official `SAPSE.adt-vscode` MCP** (optional supplement) — `abap_creation-*`, `abap_generators-*` (including `x-ui-service`, which also creates the table), `abap_activate_objects`, `abap_transport-*`, ATC (`abap_atc_run` / `abap_atc_get_result`) and quick-fix tools. Use it when ARC-1 is read-only or lacks a capability. It has no source-read or search tool.
 - **Neither connected** — every skill still runs on pasted source and pasted ATC output. None of them will fabricate findings.
 
-See the top-level [README — Tool routing](../README.md#tool-routing--official-mcp-first-arc-1-as-fallback).
+See the top-level [README — Tool routing](../README.md#tool-routing--arc-1-first-official-adt-mcp-as-a-supplement).
 
 ### `MCP_TIMEOUT`
 
@@ -63,6 +64,7 @@ abap-cloud-rap/
 ├── CLAUDE.md                      # 15-rule ABAP Cloud / RAP rule set
 ├── README.md                      # this file
 ├── rap-bo-design/SKILL.md         # /abap-cloud-rap:rap-bo-design
+├── rap-bo-tests/SKILL.md          # /abap-cloud-rap:rap-bo-tests
 ├── atc-remediation/SKILL.md       # /abap-cloud-rap:atc-remediation
 └── clean-core-check/SKILL.md      # /abap-cloud-rap:clean-core-check
 ```

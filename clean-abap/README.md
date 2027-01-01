@@ -35,24 +35,24 @@ Run `claude plugin details clean-abap` to see live numbers. As of v0.2.2:
 | `/clean-abap:review` on-invoke | ~970 tok |
 | `/clean-abap:refactor` on-invoke | ~1.3k tok |
 
-The 15-rule CLAUDE.md (~13 KB) is **not** always-on — each skill reads it explicitly when invoked.
+The 20-rule CLAUDE.md (~19 KB) is **not** always-on — each skill reads it explicitly when invoked.
 
 ## MCP capability note
 
 These skills route **per capability**, not per server. The routing table lives in this plugin's `CLAUDE.md` under `## Tooling`; the short version:
 
-- **Reading source and searching the repository** → a read-capable MCP such as [ARC-1](https://github.com/arc-mcp/arc-1) (`SAPRead`, `SAPSearch`, `SAPNavigate`). The official `SAPSE.adt-vscode` MCP exposes neither.
-- **Writing back, activating, running ABAP Unit, running ATC** → the official `SAPSE.adt-vscode` MCP, falling back to ARC-1 where its write scope is enabled.
+- **Reading, searching, ABAP Unit, ATC, syntax check** → [ARC-1](https://github.com/arc-mcp/arc-1) (`SAPRead`, `SAPSearch`, `SAPNavigate`, `SAPDiagnose`). The official `SAPSE.adt-vscode` MCP exposes no read or search tool; it can supplement ATC and ABAP Unit.
+- **Writing back and activating** → ARC-1 `SAPWrite` + `SAPActivate` where its write scope is enabled, otherwise the official `SAPSE.adt-vscode` MCP.
 - **Neither connected** → paste the source inline from ADT. Both skills still work; `refactor` then hands you the diff instead of writing it.
 
-See the top-level [README — Tool routing](../README.md#tool-routing--official-mcp-first-arc-1-as-fallback).
+See the top-level [README — Tool routing](../README.md#tool-routing--arc-1-first-official-adt-mcp-as-a-supplement).
 
 ## Files in this plugin
 
 ```
 clean-abap/
 ├── .claude-plugin/plugin.json     # manifest (name, version, license)
-├── CLAUDE.md                      # 15-rule Clean ABAP rule set
+├── CLAUDE.md                      # 20-rule Clean ABAP rule set
 ├── README.md                      # this file
 ├── review/SKILL.md                # /clean-abap:review
 └── refactor/SKILL.md              # /clean-abap:refactor
