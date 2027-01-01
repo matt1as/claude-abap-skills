@@ -3,13 +3,13 @@
 
 The rule files (<plugin>/CLAUDE.md) and skills (<plugin>/<skill>/SKILL.md) are the
 single source of truth. This script renders them for tools that do not use the
-Claude Code plugin format. Stdlib only. Output goes to --out (default: dist/).
+Claude Code plugin format. Stdlib only. Output goes to --out (default: dist/). Existing files are never overwritten unless --force.
 
   python3 scripts/build_portable.py --target all
   python3 scripts/build_portable.py --target copilot --out ~/my-abap-project
 
 Targets:
-  agents   AGENTS.md            (Codex CLI, Aider, Zed, Windsurf, and any AGENTS.md reader)
+  agents   AGENTS.md + .abap-rules/   (Codex CLI, Aider, Zed, ...; AGENTS.md stays small, Codex reads ~32 KiB)
   copilot  .github/copilot-instructions.md, .github/instructions/*, .github/prompts/*
   cursor   .cursor/rules/*.mdc  (rules always on; skills as agent-requestable rules)
 """
@@ -46,9 +46,20 @@ def load():
     return rules, skills
 
 
-def retarget(text, rule_path):
-    """Point skill references at the rule file as it exists in the target layout."""
-    return re.sub(r"(?:\.\./)?CLAUDE\.md", rule_path, text)
+def pname(skill):
+    """Flat, collision-free name used for prompt files / rule files / commands."""
+    return {"review": "abap-review", "refactor": "abap-refactor"}.get(skill, skill)
+
+
+def retarget(text, rule_path, target):
+    """Point a skill's text at the generated layout: rule-file path and command names."""
+    text = text.replace(" (relative to this skill's directory)", "")
+    text = re.sub(r"(?:\.\./)?CLAUDE\.md", rule_path, text)
+
+    def cmd(m):
+        name = pname(m.group(2))
+        return f"/{name}" if target == "copilot" else f"the `{name}` procedure"
+    return re.sub(r"`?/(clean-abap|abap-cloud-rap):([a-z-]+)`?", lambda m: "`" + cmd(m) + "`" if target == "copilot" else cmd(m), text)
 
 
 def base_template(section):
@@ -56,59 +67,82 @@ def base_template(section):
     return re.sub(r"## Code-quality rule sets.*?\n---\n", lambda _: section + "\n\n---\n", t, flags=re.S)
 
 
-def write(out, rel, content):
-    path = out / rel
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(content.rstrip() + "\n")
-    print("wrote", path)
+class Writer:
+    """Collects files first so we can refuse to overwrite before touching disk."""
+
+    def __init__(self, out):
+        self.out, self.files = out, {}
+
+    def add(self, rel, content):
+        self.files[rel] = content.rstrip() + "\n"
+
+    def flush(self, force):
+        clash = [r for r in self.files if (self.out / r).exists()]
+        if clash and not force:
+            raise SystemExit("Refusing to overwrite existing files (use --force to replace them):\n  " + "\n  ".join(clash))
+        for rel, content in self.files.items():
+            path = self.out / rel
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(content)
+            print("wrote", path)
 
 
-def build_agents(out, rules, skills):
-    parts = [base_template(
-        "## Code-quality rule sets\n\nThe full rule sets and task procedures are included below. "
-        "Apply the rules as defaults for any ABAP you generate or edit; follow a procedure when the user asks for that task."
-    )]
+RULES_DIR = ".abap-rules"
+
+
+def build_agents(w, rules, skills):
+    """Small AGENTS.md (Codex reads only ~32 KiB) plus separate rule/procedure files it points to."""
+    lines = ["## Code-quality rule sets", "",
+             "Read the matching rule file **before** writing or reviewing ABAP, and apply it as the default. "
+             "Follow a procedure when the user asks for that task.", "", "Rule sets:"]
     for p in PLUGINS:
-        parts.append(f"\n# Rule set: {p}\n\n" + rules[p])
+        lines.append(f"- `{RULES_DIR}/{p}.md`")
+        w.add(f"{RULES_DIR}/{p}.md", rules[p])
+    lines += ["", "Procedures:"]
     for s in skills:
-        body = retarget(s["body"], f"the \"Rule set: {s['plugin']}\" section above")
-        parts.append(f"\n# Procedure: {s['plugin']} / {s['name']}\n\n_{retarget(s['meta'].get('description', ''), 'the rule set above')}_\n\n" + body)
-    write(out, "AGENTS.md", "\n".join(parts))
+        desc = retarget(s["meta"].get("description", ""), f"{RULES_DIR}/{s['plugin']}.md", "agents")
+        lines.append(f"- `{RULES_DIR}/procedures/{pname(s['name'])}.md` \u2014 {desc}")
+        w.add(f"{RULES_DIR}/procedures/{pname(s['name'])}.md",
+              retarget(s["body"], f"{RULES_DIR}/{s['plugin']}.md", "agents"))
+    w.add("AGENTS.md", base_template("\n".join(lines)))
 
 
-def build_copilot(out, rules, skills):
-    write(out, ".github/copilot-instructions.md", base_template(
+def build_copilot(w, rules, skills):
+    w.add(".github/copilot-instructions.md", base_template(
         "## Code-quality rule sets\n\nPath-scoped rule sets live in `.github/instructions/`; task procedures are prompt files in `.github/prompts/`."))
     for p in PLUGINS:
-        write(out, f".github/instructions/{p}.instructions.md", f'---\napplyTo: "{GLOBS}"\n---\n\n' + rules[p])
+        w.add(f".github/instructions/{p}.instructions.md", f'---\napplyTo: "{GLOBS}"\n---\n\n' + rules[p])
     for s in skills:
         rp = f".github/instructions/{s['plugin']}.instructions.md"
-        desc = retarget(s["meta"].get("description", ""), rp).replace('"', "'")
-        write(out, f".github/prompts/{s['name']}.prompt.md",
-              f'---\ndescription: "{desc}"\n---\n\n' + retarget(s["body"], rp))
+        desc = retarget(s["meta"].get("description", ""), rp, "copilot").replace('"', "'")
+        w.add(f".github/prompts/{pname(s['name'])}.prompt.md",
+              f'---\ndescription: "{desc}"\n---\n\n' + retarget(s["body"], rp, "copilot"))
 
 
-def build_cursor(out, rules, skills):
+def build_cursor(w, rules, skills):
     for p in PLUGINS:
-        write(out, f".cursor/rules/{p}.mdc",
+        w.add(f".cursor/rules/{p}.mdc",
               f'---\ndescription: {p} rule set for modern ABAP\nglobs: "{GLOBS}"\nalwaysApply: true\n---\n\n' + rules[p])
     for s in skills:
         rp = f".cursor/rules/{s['plugin']}.mdc"
-        desc = retarget(s["meta"].get("description", ""), rp)
-        write(out, f".cursor/rules/{s['name']}.mdc",
-              f"---\ndescription: {desc}\nalwaysApply: false\n---\n\n" + retarget(s["body"], rp))
+        desc = retarget(s["meta"].get("description", ""), rp, "cursor")
+        w.add(f".cursor/rules/{pname(s['name'])}.mdc",
+              f"---\ndescription: {desc}\nalwaysApply: false\n---\n\n" + retarget(s["body"], rp, "cursor"))
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--target", choices=["agents", "copilot", "cursor", "all"], default="all")
     ap.add_argument("--out", default=str(ROOT / "dist"))
+    ap.add_argument("--force", action="store_true", help="overwrite files that already exist in --out")
     a = ap.parse_args()
     out = Path(a.out).expanduser()
     rules, skills = load()
+    w = Writer(out)
     for name, fn in [("agents", build_agents), ("copilot", build_copilot), ("cursor", build_cursor)]:
         if a.target in (name, "all"):
-            fn(out, rules, skills)
+            fn(w, rules, skills)
+    w.flush(a.force)
 
 
 if __name__ == "__main__":

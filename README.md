@@ -81,7 +81,7 @@ git clone https://github.com/matt1as/claude-abap-skills
 python3 claude-abap-skills/scripts/build_portable.py --target all --out /path/to/your-abap-project
 ```
 
-`--target` is `agents` (a single `AGENTS.md`), `copilot` (`.github/copilot-instructions.md`, path-scoped instructions, one prompt file per skill), `cursor` (`.cursor/rules/*.mdc`), or `all`. Stdlib Python only. Details: [docs/using-with-other-agents.md](docs/using-with-other-agents.md).
+`--target` is `agents` (a small `AGENTS.md` plus `.abap-rules/` rule and procedure files), `copilot` (`.github/copilot-instructions.md`, path-scoped instructions, one prompt file per skill), `cursor` (`.cursor/rules/*.mdc`), or `all`. Stdlib Python only. It refuses to overwrite existing files unless you pass `--force`. Details: [docs/using-with-other-agents.md](docs/using-with-other-agents.md).
 
 ### Claude Code — plugin marketplace
 

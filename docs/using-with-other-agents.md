@@ -109,7 +109,7 @@ Functional but loses the explicit slash-command UX. The procedural skills — `r
 
 ## AGENTS.md-only agents (Aider, Codex CLI, …)
 
-Drop [`templates/AGENTS.md`](../templates/AGENTS.md) at the workspace root. For the full per-plugin rules, append the contents of `clean-abap/CLAUDE.md` and `abap-cloud-rap/CLAUDE.md` to the relevant section of `AGENTS.md`, or reference them inline in the agent's chat. No slash-command equivalent.
+Run `python3 scripts/build_portable.py --target agents --out <your-abap-project>`. It writes a small `AGENTS.md` (Codex CLI only loads ~32 KiB of project instructions, so the full rules are not inlined) and puts the rule sets and task procedures in `.abap-rules/`, which `AGENTS.md` points the agent to. No slash-command equivalent; ask for a procedure by name. The script will not overwrite existing files without `--force`.
 
 ---
 
