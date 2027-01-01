@@ -1,6 +1,6 @@
 ---
 name: atc-remediation
-description: Walk through ATC (ABAP Test Cockpit) violations methodically, grouped by category, with concrete fixes per finding. Use when the user asks to fix, remediate, address, or triage ATC findings on an ABAP object, package, or transport. Refuses pseudo-comment suppressions by default. Applies the rule set in ../CLAUDE.md (loaded on invocation). Targets modern ABAP — BTP ABAP Environment and S/4HANA on-prem in the ABAP Cloud development model.
+description: Walk through ATC (ABAP Test Cockpit) violations methodically, grouped by category, with concrete fixes per finding. Use when the user asks to fix, remediate, address, or triage ATC findings on an ABAP object, package, or transport. Refuses pseudo-comment suppressions by default. Applies the rule set in references/RULES.md (loaded on invocation). Targets modern ABAP — BTP ABAP Environment and S/4HANA on-prem in the ABAP Cloud development model.
 license: Apache-2.0
 ---
 
@@ -10,9 +10,9 @@ Walk through ATC violations from the connected ABAP system and fix them methodic
 
 ## What this command does
 
-You are taking ATC (ABAP Test Cockpit) results, grouping them by check category, and proposing a concrete fix for each — applying the rules in `../CLAUDE.md`. Pseudo-comment suppressions are off-limits unless the user explicitly justifies and approves them.
+You are taking ATC (ABAP Test Cockpit) results, grouping them by check category, and proposing a concrete fix for each — applying the rules in `references/RULES.md`. Pseudo-comment suppressions are off-limits unless the user explicitly justifies and approves them.
 
-**Tool routing (read carefully).** Read the `## Tooling` section in `../CLAUDE.md` before the first tool call and follow it. For this skill the routing is:
+**Tool routing (read carefully).** Read the `## Tooling` section in `references/RULES.md` before the first tool call and follow it. For this skill the routing is:
 
 | Step | Primary (ARC-1) | Fallback |
 |---|---|---|
@@ -50,7 +50,7 @@ Also ask which check variant to run against, defaulting to **`ABAP_CLOUD_DEVELOP
 3. **For each finding, in priority order (Cloud compatibility → Security → Performance → Code quality → CDS/RAP → Testing):**
    - State the violation in one sentence
    - Cite the ATC check name and severity
-   - Identify the root cause — name the rule from `CLAUDE.md` that applies
+   - Identify the root cause — name the rule from `references/RULES.md` that applies
    - Show the fix as a Before/After code snippet
    - Propose the action: **auto-apply**, **ask before applying**, or **manual only** (see severity ladder below)
 4. **Severity ladder for auto-apply decisions:**
@@ -85,7 +85,7 @@ Total findings: <N>
 #### F-001 — <one-line violation>
 - **Object:** <name> line <N>
 - **ATC check:** <check name> — severity <error|warning|info>
-- **Root cause rule:** <rule-name from CLAUDE.md>
+- **Root cause rule:** <rule-name from references/RULES.md>
 - **Before:**
 ` ` `abap
 <offending code>

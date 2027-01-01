@@ -4,7 +4,7 @@ This guide covers the shortest path from a fresh Claude Code install plus the
 official `SAPSE.adt-vscode` extension to a working ABAP MCP connection.
 
 This repo assumes the MCP server is provided by the VS Code extension. Nothing
-in `claude-abap-skills` starts or implements the server itself.
+in `abap-agent-skills` starts or implements the server itself.
 
 ## What you will finish with
 
@@ -385,7 +385,7 @@ as a gate when writing a multi-object stack.
 
 Once both are connected, `claude mcp list` shows `abap-adt` and `arc-1`, and the
 skills route per capability — see the tool-routing table in `README.md` and in
-each plugin's `CLAUDE.md`.
+each plugin's `RULES.md`.
 
 ### Smoke test for the pair
 

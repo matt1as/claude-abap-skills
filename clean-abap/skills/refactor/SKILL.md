@@ -1,12 +1,12 @@
 ---
 name: refactor
-description: Refactor existing ABAP code to Clean ABAP style without changing behavior. Use when the user asks to refactor, clean up, modernize, or tidy ABAP code. Applies the rule set in ../CLAUDE.md in deterministic passes (naming, declaration, expression, method shape, error, class) and asks before writing back via MCP. Targets modern ABAP only — BTP ABAP Environment or S/4HANA on-prem in the ABAP Cloud development model.
+description: Refactor existing ABAP code to Clean ABAP style without changing behavior. Use when the user asks to refactor, clean up, modernize, or tidy ABAP code. Applies the rule set in references/RULES.md in deterministic passes (naming, declaration, expression, method shape, error, class) and asks before writing back via MCP. Targets modern ABAP only — BTP ABAP Environment or S/4HANA on-prem in the ABAP Cloud development model.
 license: Apache-2.0
 ---
 
 # clean-abap:refactor
 
-Refactor existing ABAP code to conform to the Clean ABAP rule set in `../CLAUDE.md` (relative to this skill's directory).
+Refactor existing ABAP code to conform to the Clean ABAP rule set in `references/RULES.md`.
 
 ## What this command does
 
@@ -20,7 +20,7 @@ Accept any of the following. If nothing is provided, ask which target the user w
 - A package name — enumerate with `SAPRead type=DEVC`, then refactor object by object, never as a single bulk change
 - A code block pasted into the conversation — always works, and is the only path when no read-capable server is connected
 
-**Tool routing.** Read the `## Tooling` section in `../CLAUDE.md` before the first tool call. The two halves of this skill land on different servers:
+**Tool routing.** Read the `## Tooling` section in `references/RULES.md` before the first tool call. The two halves of this skill land on different servers:
 
 | Step | Primary | Fallback |
 |---|---|---|
@@ -34,7 +34,7 @@ If only `arc-1` is connected, check whether its write actions are actually enabl
 
 ## Procedure
 
-1. **Load the rule set.** Read every `## RULE:` block in `../CLAUDE.md`. Those are the only refactoring targets.
+1. **Load the rule set.** Read every `## RULE:` block in `references/RULES.md`. Those are the only refactoring targets.
 2. **Get the source.** If pasted inline, use it. If an object name was given, read it with `SAPRead`. If no read-capable server is connected, ask the user to paste it from ADT.
 3. **Run the review first.** Internally, perform the same analysis as `/clean-abap:review`. Use the prioritised list as your refactor plan.
 4. **Refactor in passes**, in this order. Do not skip ahead:

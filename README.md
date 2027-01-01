@@ -1,4 +1,4 @@
-# claude-abap-skills
+# abap-agent-skills
 
 **The official SAP ABAP MCP Server gives your AI coding agent hands. This library gives it a brain.**
 
@@ -16,7 +16,7 @@ This is **not** an MCP server. There is no system connector code here. All syste
 |--------------------------------------------|------------------------------------------------------------------------------|
 | `SAPSE.adt-vscode` (official SAP MCP)      | **Hands** — create/activate objects, run ATC, run unit tests, generate RAP services, transports |
 | [ARC-1](https://github.com/arc-mcp/arc-1) (community MCP, optional) | **Eyes** — read source, search the repository, dependency/where-used analysis, API release state; also a second pair of hands when its write scope is enabled |
-| `claude-abap-skills` (this repo)           | **Brain** — what to write, what to avoid, how to structure RAP, how to review |
+| `abap-agent-skills` (this repo)            | **Brain** — what to write, what to avoid, how to structure RAP, how to review |
 
 The skills route **per capability**: ARC-1 first for everything it offers (read, search, diagnostics, ATC, and writes when its write scope is on), the official ADT server as an optional supplement, pasted source when neither is connected. See "Tool routing" below.
 
@@ -25,7 +25,7 @@ The skills route **per capability**: ARC-1 first for everything it offers (read,
 ## The two plugins
 
 ### `clean-abap`
-Universal Clean ABAP rules plus two skills (the rules in `CLAUDE.md` are read by each skill on invocation, not loaded at session start):
+Universal Clean ABAP rules plus two skills (the rules in `RULES.md` are read by each skill on invocation, not loaded at session start):
 
 - **`/clean-abap:review`** — review existing ABAP against the rule set, structured report grouped by severity
 - **`/clean-abap:refactor`** — refactor to Clean ABAP style in deterministic passes, behavior-preserving, asks before writing back
@@ -75,11 +75,15 @@ See `docs/mcp-setup.md` for connection details.
 
 Pick the route that matches your agent. The rule content is identical in all of them.
 
+### Clients that support Agent Plugins / Agent Skills (VS Code + Copilot, Cursor, Codex, …)
+
+Both plugins follow the open [Agent Plugins](https://agent-plugins.org/specification) layout (`plugin.json` + `skills/<name>/SKILL.md`, each skill in the [Agent Skills](https://agentskills.io/specification) format). In a client that installs plugins from a git repository, point it at this repo and pick `clean-abap`, `abap-cloud-rap`, or both; clients that only read skills can use the `skills/*` folders directly (each is self-contained). Check your client's documentation for the exact install command. Skills are picked up by their `description`; they are not always-on, so pair them with the rules files below if you want the rules applied to every ABAP edit.
+
 ### Any agent — generate files for your workspace
 
 ```bash
-git clone https://github.com/matt1as/claude-abap-skills
-python3 claude-abap-skills/scripts/build_portable.py --target all --out /path/to/your-abap-project
+git clone https://github.com/matt1as/abap-agent-skills
+python3 abap-agent-skills/scripts/build_portable.py --target all --out /path/to/your-abap-project
 ```
 
 `--target` is `agents` (a small `AGENTS.md` plus `.abap-rules/` rule and procedure files), `copilot` (`.github/copilot-instructions.md`, path-scoped instructions, one prompt file per skill), `cursor` (`.cursor/rules/*.mdc`), or `all`. Stdlib Python only. It refuses to overwrite existing files unless you pass `--force`. Details: [docs/using-with-other-agents.md](docs/using-with-other-agents.md).
@@ -90,7 +94,7 @@ Two commands. Both plugins, available in every Claude Code session.
 
 ```bash
 # 1. Register this repo as a plugin source for Claude Code
-claude plugin marketplace add https://github.com/matt1as/claude-abap-skills
+claude plugin marketplace add https://github.com/matt1as/abap-agent-skills
 
 # 2. Install both plugins (or just one — they work independently, but pair best together)
 claude plugin install clean-abap
@@ -135,7 +139,7 @@ The template follows the convention SAP recommends in its [ADT-for-VS-Code FAQ](
 ## Updating
 
 ```bash
-claude plugin marketplace update claude-abap-skills
+claude plugin marketplace update abap-agent-skills
 claude plugin update clean-abap
 claude plugin update abap-cloud-rap
 ```
@@ -147,7 +151,7 @@ claude plugin update abap-cloud-rap
 ```bash
 claude plugin uninstall clean-abap
 claude plugin uninstall abap-cloud-rap
-claude plugin marketplace remove claude-abap-skills
+claude plugin marketplace remove abap-agent-skills
 ```
 
 ---
@@ -155,24 +159,23 @@ claude plugin marketplace remove claude-abap-skills
 ## Repo layout
 
 ```
-claude-abap-skills/
-├── .claude-plugin/marketplace.json    # manifest listing both plugins
-├── clean-abap/                        # Plugin 1
-│   ├── .claude-plugin/plugin.json
-│   ├── CLAUDE.md                      # universal Clean ABAP rule set
-│   ├── review/SKILL.md
-│   └── refactor/SKILL.md
+abap-agent-skills/
+├── .claude-plugin/marketplace.json    # Claude Code marketplace listing both plugins
+├── clean-abap/                        # Plugin 1 (Agent Plugins + Claude Code manifests)
+│   ├── plugin.json                    # agent-plugins.org manifest
+│   ├── .claude-plugin/plugin.json     # Claude Code manifest
+│   ├── RULES.md                       # universal Clean ABAP rule set (single source)
+│   └── skills/{review,refactor}/      # SKILL.md + generated references/RULES.md
 ├── abap-cloud-rap/                    # Plugin 2
+│   ├── plugin.json
 │   ├── .claude-plugin/plugin.json
-│   ├── CLAUDE.md                      # RAP / ABAP Cloud overlay rule set
-│   ├── rap-bo-design/SKILL.md
-│   ├── rap-bo-tests/SKILL.md
-│   ├── atc-remediation/SKILL.md
-│   └── clean-core-check/SKILL.md
-├── scripts/build_portable.py          # renders rules + skills for Copilot, Cursor, AGENTS.md readers
-├── templates/
-│   └── AGENTS.md                      # workspace bootstrap for any AI coding agent
-├── docs/mcp-setup.md
+│   ├── RULES.md                       # RAP / ABAP Cloud overlay rule set (single source)
+│   └── skills/{rap-bo-design,rap-bo-tests,atc-remediation,clean-core-check}/
+├── scripts/
+│   ├── sync_skills.py                 # copy RULES.md into skills, validate against the specs
+│   └── build_portable.py              # render rules + skills for Copilot, Cursor, AGENTS.md readers
+├── templates/AGENTS.md                # workspace bootstrap for any AI coding agent
+├── docs/
 ├── AGENTS.md                          # instructions for working on this repo (CLAUDE.md imports it)
 ├── CLAUDE.md
 ├── CONTRIBUTING.md

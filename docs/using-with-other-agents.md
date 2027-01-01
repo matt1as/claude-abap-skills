@@ -8,7 +8,7 @@ This repo's rules are packaged as Claude Code plugins (see [README](../README.md
 
 | Layer | Claude Code | Copilot (VS Code) | Cursor | AGENTS.md-only |
 |---|---|---|---|---|
-| Rule content (the two plugin rule files) | `CLAUDE.md` per plugin | `.github/instructions/*.instructions.md` | `.cursor/rules/*.mdc` | `AGENTS.md` |
+| Rule content (the two plugin rule files) | `RULES.md` per plugin (read by each skill) | `.github/instructions/*.instructions.md` | `.cursor/rules/*.mdc` | `AGENTS.md` |
 | Path-scoped (only ABAP files) | implicit | `applyTo:` frontmatter | `globs:` frontmatter | workspace-wide only |
 | Slash commands | namespaced (`/plugin:skill`) | flat (`*.prompt.md`) | none (ambient rules only) | none |
 | Procedural multi-step skills (e.g. `rap-bo-design`) | first-class | works via prompt files | weaker — relies on ambient rules | not available |
@@ -33,7 +33,7 @@ Copy [`templates/AGENTS.md`](../templates/AGENTS.md) to `.github/copilot-instruc
 
 ### 2. Rule sets, path-scoped
 
-One instructions file per plugin. Frontmatter limits it to ABAP-relevant files; the body is the plugin's `CLAUDE.md` content verbatim.
+One instructions file per plugin. Frontmatter limits it to ABAP-relevant files; the body is the plugin's `RULES.md` content verbatim.
 
 ```markdown
 <!-- .github/instructions/clean-abap.instructions.md -->
@@ -41,7 +41,7 @@ One instructions file per plugin. Frontmatter limits it to ABAP-relevant files; 
 applyTo: "**/*.abap,**/*.acds,**/*.bdef,**/*.cds"
 ---
 
-<paste contents of clean-abap/CLAUDE.md>
+<paste contents of clean-abap/RULES.md>
 ```
 
 ```markdown
@@ -50,7 +50,7 @@ applyTo: "**/*.abap,**/*.acds,**/*.bdef,**/*.cds"
 applyTo: "**/*.abap,**/*.acds,**/*.bdef,**/*.cds"
 ---
 
-<paste contents of abap-cloud-rap/CLAUDE.md>
+<paste contents of abap-cloud-rap/RULES.md>
 ```
 
 ### 3. Slash commands
@@ -65,7 +65,7 @@ Each `SKILL.md` becomes a `.github/prompts/<name>.prompt.md`. Copilot's prompt n
 | `/abap-cloud-rap:atc-remediation` | `.github/prompts/atc-remediation.prompt.md` | `/atc-remediation` |
 | `/abap-cloud-rap:clean-core-check` | `.github/prompts/clean-core-check.prompt.md` | `/clean-core-check` |
 
-For each: copy the body of the corresponding `SKILL.md` (drop the YAML frontmatter) into the prompt file. Re-target any references like `../CLAUDE.md` to point at the matching `.github/instructions/<plugin>.instructions.md` file.
+For each: copy the body of the corresponding `SKILL.md` (drop the YAML frontmatter) into the prompt file. Re-target any references like `references/RULES.md` to point at the matching `.github/instructions/<plugin>.instructions.md` file.
 
 ---
 
@@ -81,7 +81,7 @@ globs: "**/*.abap,**/*.acds,**/*.bdef,**/*.cds"
 alwaysApply: true
 ---
 
-<paste contents of clean-abap/CLAUDE.md>
+<paste contents of clean-abap/RULES.md>
 ```
 
 ```markdown
@@ -92,7 +92,7 @@ globs: "**/*.abap,**/*.acds,**/*.bdef,**/*.cds"
 alwaysApply: true
 ---
 
-<paste contents of abap-cloud-rap/CLAUDE.md>
+<paste contents of abap-cloud-rap/RULES.md>
 ```
 
 ### Slash-command gap

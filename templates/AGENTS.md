@@ -58,13 +58,13 @@ These rules apply **only** when the workspace is hosted by ADT for VS Code (the 
 
 ## Code-quality rule sets
 
-This project relies on the rule sets from [`claude-abap-skills`](https://github.com/matt1as/claude-abap-skills) (render them into your workspace with `scripts/build_portable.py`, or install the Claude Code plugins):
+This project relies on the rule sets from [`abap-agent-skills`](https://github.com/matt1as/abap-agent-skills) (render them into your workspace with `scripts/build_portable.py`, or install the Claude Code plugins):
 
 - **Clean ABAP** — naming, declarations, expressions, method shape, error handling, class structure.
-  - Rules: `clean-abap/CLAUDE.md` in the installed plugin.
+  - Rules: `clean-abap/RULES.md` in the installed plugin.
   - Commands: `/clean-abap:review`, `/clean-abap:refactor`.
 - **ABAP Cloud / RAP** — RAP BO design, ATC remediation, clean-core compliance.
-  - Rules: `abap-cloud-rap/CLAUDE.md` in the installed plugin.
+  - Rules: `abap-cloud-rap/RULES.md` in the installed plugin.
   - Commands: `/abap-cloud-rap:rap-bo-design`, `/abap-cloud-rap:atc-remediation`, `/abap-cloud-rap:clean-core-check`.
 
 Apply the plugin rule sets as defaults for any ABAP code generated or edited, not just when a slash command is invoked.

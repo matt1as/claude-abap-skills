@@ -1,4 +1,4 @@
-# Contributing to claude-abap-skills
+# Contributing to abap-agent-skills
 
 Thank you for considering a contribution. This library exists to make AI coding agents (Claude Code, Copilot, Cursor, …) produce **production-grade modern ABAP** — that is the only goal. Every change should serve it.
 
@@ -103,3 +103,10 @@ A new slash command must:
 ## License
 
 By contributing you agree that your contribution is licensed under the **Apache License 2.0**, the same license as this project.
+
+---
+
+## Editing rules and skills
+
+- Edit `<plugin>/RULES.md` (the single source), never the generated `skills/*/references/RULES.md` copies.
+- Run `python3 scripts/sync_skills.py` before committing, then `python3 scripts/sync_skills.py --check`. It validates skill frontmatter and plugin manifests against the [Agent Skills](https://agentskills.io/specification) and [Agent Plugins](https://agent-plugins.org/specification) specs.

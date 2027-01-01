@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Emit agent-specific instruction files from this repo's rule sets and skills.
 
-The rule files (<plugin>/CLAUDE.md) and skills (<plugin>/<skill>/SKILL.md) are the
+The rule files (<plugin>/RULES.md) and skills (<plugin>/skills/<skill>/SKILL.md) are the
 single source of truth. This script renders them for tools that do not use the
 Claude Code plugin format. Stdlib only. Output goes to --out (default: dist/). Existing files are never overwritten unless --force.
 
@@ -39,8 +39,8 @@ def split_frontmatter(text):
 def load():
     rules, skills = {}, []
     for p in PLUGINS:
-        rules[p] = (ROOT / p / "CLAUDE.md").read_text(encoding="utf-8")
-        for f in sorted((ROOT / p).glob("*/SKILL.md")):
+        rules[p] = (ROOT / p / "RULES.md").read_text(encoding="utf-8")
+        for f in sorted((ROOT / p / "skills").glob("*/SKILL.md")):
             meta, body = split_frontmatter(f.read_text(encoding="utf-8"))
             skills.append({"plugin": p, "name": f.parent.name, "meta": meta, "body": body})
     return rules, skills
@@ -61,7 +61,7 @@ def retarget(text, rule_path, target):
                             "ask the user to raise their MCP client's tool timeout to ~10 min (Claude Code: launch with `MCP_TIMEOUT=600000`)")
         text = text.replace("**Set `MCP_TIMEOUT=600000` (10 min) before launching Claude Code**",
                             "**Raise the MCP client's tool timeout to ~10 min** (Claude Code: `MCP_TIMEOUT=600000`)")
-    text = re.sub(r"(?:\.\./)?CLAUDE\.md", rule_path, text)
+    text = re.sub(r"references/RULES\.md", rule_path, text)
 
     def cmd(m):
         name = pname(m.group(2))

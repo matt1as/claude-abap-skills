@@ -1,12 +1,12 @@
 {
-  "name": "claude-abap-skills",
+  "name": "abap-agent-skills",
   "owner": {
     "name": "Mattias Johansson",
     "url": "https://github.com/matt1as"
   },
-  "description": "Opinionated skill library for Claude Code targeting modern ABAP development — BTP ABAP Environment and S/4HANA on-prem in the ABAP Cloud development model. Two independent plugins: clean-abap (universal Clean ABAP rules) and abap-cloud-rap (clean core, RAP behavior design, CDS layering, ATC remediation). Install one or both — they do not load each other at runtime. Assumes the official SAP ABAP MCP Server (SAPSE.adt-vscode) provides system access.",
-  "homepage": "https://github.com/matt1as/claude-abap-skills",
-  "repository": "https://github.com/matt1as/claude-abap-skills",
+  "description": "Opinionated skill library for AI coding agents targeting modern ABAP development — BTP ABAP Environment and S/4HANA on-prem in the ABAP Cloud development model. Two independent plugins: clean-abap (universal Clean ABAP rules) and abap-cloud-rap (clean core, RAP behavior design, CDS layering, ATC remediation). Install one or both — they do not load each other at runtime. Assumes the official SAP ABAP MCP Server (SAPSE.adt-vscode) provides system access.",
+  "homepage": "https://github.com/matt1as/abap-agent-skills",
+  "repository": "https://github.com/matt1as/abap-agent-skills",
   "metadata": {
     "description": "6 ABAP skills across 2 independent plugins. Targets BTP ABAP Environment and S/4HANA on-prem in the ABAP Cloud development model. Not for ECC or classic non-Cloud ABAP.",
     "version": "0.4.0"
@@ -15,7 +15,7 @@
     {
       "name": "clean-abap",
       "source": "./clean-abap",
-      "description": "Universal Clean ABAP rules plus two skills: review and refactor. Skills load the rule set from CLAUDE.md on invocation — no always-on context cost beyond skill descriptions. Targets modern ABAP only — BTP ABAP Environment or S/4HANA on-prem in the ABAP Cloud development model.",
+      "description": "Universal Clean ABAP rules plus two skills: review and refactor. Skills read their bundled rule set on invocation — no always-on context cost beyond skill descriptions. Targets modern ABAP only — BTP ABAP Environment or S/4HANA on-prem in the ABAP Cloud development model.",
       "version": "0.4.0",
       "author": { "name": "Mattias Johansson" },
       "keywords": [
