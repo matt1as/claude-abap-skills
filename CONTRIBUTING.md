@@ -36,6 +36,7 @@ Rules that cannot meet this bar should be rejected. If a rule is real but cannot
 - BDEF must use **RAP BDEF** syntax (`managed implementation in class ... unique`, etc.)
 - Where BTP and S/4HANA on-prem differ, **call it out explicitly** — never silently pick one
 - No pseudo-code, no `...` placeholders in the middle of an example. If the example is too long, simplify the scenario instead
+- Tag blocks by language: ```` ```abap ````, ```` ```cds ````, ```` ```bdef ````. `python3 scripts/check_examples.py` parses every `abap` block with abaplint and checks every `SAP…` tool, `action=` and `type=` against `scripts/arc1-tools.json` (a snapshot of ARC-1's published tool list; refresh it with `scripts/dump_arc1_tools.mjs` when ARC-1 changes). It finds syntax errors and outdated tool calls only; it does not run the code or know SAP release states. Put `<!-- abaplint:skip -->` before a fence only for a template with placeholders such as `<bo_alias>`
 
 ---
 

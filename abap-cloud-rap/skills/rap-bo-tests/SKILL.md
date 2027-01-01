@@ -54,6 +54,7 @@ Never invent a BDEF, field name, or validation. If neither path yields the BDEF,
 
 Emit one fenced `abap` block, then the gap list. Replace the bracketed parts.
 
+<!-- abaplint:skip -->
 ```abap
 CLASS ltc_<bo_alias> DEFINITION FINAL FOR TESTING
   DURATION SHORT
